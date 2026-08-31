@@ -1,308 +1,294 @@
 import React, { useState } from 'react';
-import { useStore } from '../context/StoreContext';
-import { 
-  User as UserIcon, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Lock, 
-  Calendar, 
-  Package, 
-  DollarSign, 
-  LogOut, 
-  CheckCircle2, 
-  ShieldCheck,
-  Save
+import { useSocial } from '../context/SocialContext';
+import { PostCard } from '../components/PostCard';
+import {
+  Calendar,
+  MapPin,
+  Globe,
+  Edit3,
+  Check,
+  Sparkles,
+  Heart,
+  Grid,
+  FileText,
+  UserPlus
 } from 'lucide-react';
 
 export const ProfilePage: React.FC = () => {
-  const { 
-    currentUser, 
-    updateProfile, 
-    changePassword, 
-    logout, 
-    userOrders, 
-    setCurrentPage,
-    addFlash 
-  } = useStore();
+  const {
+    currentUser,
+    users,
+    posts,
+    activeProfileUserId,
+    setIsEditProfileOpen,
+    openFollowListModal,
+    toggleFollow,
+    navigateTo
+  } = useSocial();
 
-  const [name, setName] = useState(currentUser?.name || '');
-  const [phone, setPhone] = useState(currentUser?.phone || '');
-  const [address, setAddress] = useState(currentUser?.address || '');
-  const [city, setCity] = useState(currentUser?.city || '');
-  const [state, setState] = useState(currentUser?.state || '');
-  const [postalCode, setPostalCode] = useState(currentUser?.postalCode || '');
+  const [activeTab, setActiveTab] = useState<'posts' | 'media' | 'likes'>('posts');
 
-  // Password change state
-  const [currentPass, setCurrentPass] = useState('');
-  const [newPass, setNewPass] = useState('');
-  const [confirmPass, setConfirmPass] = useState('');
+  // Determine which user profile to show (defaults to activeProfileUserId, or currentUser, or user-1)
+  const targetId = activeProfileUserId || currentUser?.id || 'user-1';
+  const profileUser = users.find(u => u.id === targetId) || currentUser || users[0];
 
-  if (!currentUser) {
-    return (
-      <div className="max-w-md mx-auto text-center py-20 space-y-4">
-        <h2 className="text-2xl font-bold text-slate-900">Please Sign In</h2>
-        <button
-          onClick={() => setCurrentPage('login')}
-          className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold"
-        >
-          Sign In
-        </button>
-      </div>
-    );
-  }
+  const isSelf = currentUser?.id === profileUser.id;
+  const isFollowing = currentUser?.following.includes(profileUser.id);
 
-  const totalSpent = userOrders.reduce((sum, o) => sum + o.total, 0);
+  // Filter posts
+  const userPosts = posts.filter(p => p.userId === profileUser.id);
+  const userMediaPosts = userPosts.filter(p => !!p.image);
+  const userLikedPosts = posts.filter(p => p.likes.includes(profileUser.id));
 
-  const handleUpdateProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateProfile({
-      name,
-      phone,
-      address,
-      city,
-      state,
-      postalCode
-    });
-  };
-
-  const handlePasswordSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentPass || !newPass || !confirmPass) {
-      addFlash('Please fill in all password fields.', 'error');
-      return;
-    }
-    if (newPass !== confirmPass) {
-      addFlash('New passwords do not match.', 'error');
-      return;
-    }
-    if (newPass.length < 6) {
-      addFlash('New password must be at least 6 characters.', 'error');
-      return;
-    }
-    changePassword(currentPass, newPass);
-    setCurrentPass('');
-    setNewPass('');
-    setConfirmPass('');
-  };
+  const totalLikesReceived = userPosts.reduce((acc, p) => acc + p.likes.length, 0);
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto">
-      {/* Profile Header & Stats */}
-      <div className="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-10 shadow-lg relative overflow-hidden">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
-          <div className="flex items-center gap-5">
-            <div className="w-18 h-18 rounded-3xl bg-gradient-to-tr from-indigo-500 to-violet-500 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg">
-              {currentUser.name.charAt(0).toUpperCase()}
-            </div>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{currentUser.name}</h1>
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  currentUser.role === 'admin' ? 'bg-purple-400/20 text-purple-300 border border-purple-400/30' : 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
-                }`}>
-                  {currentUser.role.toUpperCase()}
-                </span>
-              </div>
-              <p className="text-xs text-indigo-200">{currentUser.email}</p>
-              <p className="text-[11px] text-slate-400 flex items-center gap-1 pt-1">
-                <Calendar className="w-3 h-3" />
-                Member since {new Date(currentUser.createdAt).toLocaleDateString()}
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={logout}
-            className="px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5 text-rose-400" />
-            Sign Out
-          </button>
+    <div className="space-y-6 max-w-2xl mx-auto">
+      {/* Profile Card Container */}
+      <div className="bg-white dark:bg-slate-800/90 rounded-3xl border border-slate-200 dark:border-slate-700/80 shadow-xs overflow-hidden">
+        {/* Cover Photo */}
+        <div className="h-40 sm:h-52 w-full bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 relative">
+          {profileUser.coverImage ? (
+            <img
+              src={profileUser.coverImage}
+              alt="Profile Cover"
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full opacity-30 bg-pattern" />
+          )}
         </div>
 
-        {/* Quick Stats Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8 pt-6 border-t border-slate-800/80">
-          <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-            <span className="text-[11px] text-slate-400 flex items-center gap-1">
-              <Package className="w-3.5 h-3.5 text-indigo-400" /> Total Orders
-            </span>
-            <div className="text-xl font-bold text-white">{userOrders.length}</div>
+        {/* Profile Details Header */}
+        <div className="px-5 sm:px-6 pb-6 pt-0 relative">
+          <div className="flex flex-wrap items-end justify-between gap-4 -mt-14 sm:-mt-16 mb-4">
+            {/* Avatar */}
+            <div className="relative">
+              <img
+                src={profileUser.avatar}
+                alt={profileUser.name}
+                className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover ring-4 ring-white dark:ring-slate-800 shadow-lg bg-white dark:bg-slate-800"
+              />
+              <span className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-800" />
+            </div>
+
+            {/* Profile Action Buttons */}
+            <div>
+              {isSelf ? (
+                <button
+                  onClick={() => setIsEditProfileOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-bold transition-all shadow-xs"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Edit Profile</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => toggleFollow(profileUser.id)}
+                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-2xl text-xs font-bold transition-all shadow-xs ${
+                    isFollowing
+                      ? 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-white hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20'
+                  }`}
+                >
+                  {isFollowing ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Following</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Follow</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-            <span className="text-[11px] text-slate-400 flex items-center gap-1">
-              <DollarSign className="w-3.5 h-3.5 text-emerald-400" /> Total Spent
-            </span>
-            <div className="text-xl font-bold text-white">${totalSpent.toFixed(2)}</div>
-          </div>
+          {/* User Name & Badges */}
+          <div className="space-y-2">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                  {profileUser.name}
+                </h1>
+                {profileUser.badges?.map(b => (
+                  <span
+                    key={b}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                  >
+                    <Sparkles className="w-2.5 h-2.5" />
+                    {b}
+                  </span>
+                ))}
+              </div>
+              <p className="text-xs text-slate-400">@{profileUser.username}</p>
+            </div>
 
-          <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-            <span className="text-[11px] text-slate-400 flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" /> Account Status
-            </span>
-            <div className="text-xl font-bold text-emerald-400 capitalize">{currentUser.status}</div>
-          </div>
+            {/* Bio */}
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed max-w-xl">
+              {profileUser.bio}
+            </p>
 
-          <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-            <span className="text-[11px] text-slate-400 flex items-center gap-1">
-              <Lock className="w-3.5 h-3.5 text-amber-400" /> Security
-            </span>
-            <div className="text-xl font-bold text-white">Encrypted</div>
+            {/* Meta Tags: Location, Website, Joined Date */}
+            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400 pt-1">
+              {profileUser.location && (
+                <div className="flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{profileUser.location}</span>
+                </div>
+              )}
+              {profileUser.website && (
+                <a
+                  href={profileUser.website}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>{profileUser.website.replace('https://', '')}</span>
+                </a>
+              )}
+              <div className="flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                <span>Joined {profileUser.joinedDate}</span>
+              </div>
+            </div>
+
+            {/* Interactive Stats Metric Row */}
+            <div className="grid grid-cols-4 gap-2 pt-4 border-t border-slate-150 dark:border-slate-700/60 text-center">
+              <div className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-900/40">
+                <span className="block text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                  {userPosts.length}
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Posts
+                </span>
+              </div>
+
+              <button
+                onClick={() => openFollowListModal(profileUser.id, 'followers')}
+                className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-900/40 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
+              >
+                <span className="block text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                  {profileUser.followers.length}
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Followers
+                </span>
+              </button>
+
+              <button
+                onClick={() => openFollowListModal(profileUser.id, 'following')}
+                className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-900/40 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
+              >
+                <span className="block text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                  {profileUser.following.length}
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Following
+                </span>
+              </button>
+
+              <div className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-900/40">
+                <span className="block text-sm sm:text-base font-black text-rose-500">
+                  {totalLikesReceived}
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Likes
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Forms Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Profile Details Form */}
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="flex items-center gap-2.5 pb-4 border-b border-slate-150">
-            <UserIcon className="w-5 h-5 text-indigo-600" />
-            <h3 className="font-bold text-slate-900 text-base">Personal & Shipping Information</h3>
-          </div>
+      {/* Profile Content Tabs */}
+      <div className="flex items-center bg-white dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+        <button
+          onClick={() => setActiveTab('posts')}
+          className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            activeTab === 'posts'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          <span>Posts ({userPosts.length})</span>
+        </button>
 
-          <form onSubmit={handleUpdateProfile} className="space-y-4 text-xs">
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Full Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-              />
+        <button
+          onClick={() => setActiveTab('media')}
+          className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            activeTab === 'media'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Grid className="w-3.5 h-3.5" />
+          <span>Media ({userMediaPosts.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('likes')}
+          className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            activeTab === 'likes'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Heart className="w-3.5 h-3.5" />
+          <span>Liked ({userLikedPosts.length})</span>
+        </button>
+      </div>
+
+      {/* Tab Contents */}
+      <div className="space-y-4">
+        {activeTab === 'posts' && (
+          userPosts.length === 0 ? (
+            <div className="bg-white dark:bg-slate-800 rounded-3xl p-10 border border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
+              No posts shared by @{profileUser.username} yet.
             </div>
+          ) : (
+            userPosts.map(p => <PostCard key={p.id} post={p} />)
+          )
+        )}
 
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Email Address (Read only)</label>
-              <input
-                type="email"
-                disabled
-                value={currentUser.email}
-                className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-slate-500 cursor-not-allowed"
-              />
+        {activeTab === 'media' && (
+          userMediaPosts.length === 0 ? (
+            <div className="bg-white dark:bg-slate-800 rounded-3xl p-10 border border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
+              No photos or visual media uploaded yet.
             </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Phone Number</label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+1 (555) 000-0000"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-              />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {userMediaPosts.map(p => (
+                <button
+                  key={p.id}
+                  onClick={() => navigateTo('post-details', { postId: p.id })}
+                  className="aspect-square rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 group focus:outline-hidden"
+                >
+                  <img
+                    src={p.image}
+                    alt="User media"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  />
+                </button>
+              ))}
             </div>
+          )
+        )}
 
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Street Address</label>
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="123 Example Street, Apt 2"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-              />
+        {activeTab === 'likes' && (
+          userLikedPosts.length === 0 ? (
+            <div className="bg-white dark:bg-slate-800 rounded-3xl p-10 border border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
+              No liked posts found.
             </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">City</label>
-                <input
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">State</label>
-                <input
-                  type="text"
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Postal Code</label>
-                <input
-                  type="text"
-                  value={postalCode}
-                  onChange={(e) => setPostalCode(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="submit"
-                className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-xs flex items-center gap-2 transition-colors"
-              >
-                <Save className="w-4 h-4" />
-                Save Profile Changes
-              </button>
-            </div>
-          </form>
-        </div>
-
-        {/* Change Password Form */}
-        <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="flex items-center gap-2.5 pb-4 border-b border-slate-150">
-            <Lock className="w-5 h-5 text-indigo-600" />
-            <h3 className="font-bold text-slate-900 text-base">Security & Password</h3>
-          </div>
-
-          <form onSubmit={handlePasswordSubmit} className="space-y-4 text-xs">
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Current Password</label>
-              <input
-                type="password"
-                required
-                value={currentPass}
-                onChange={(e) => setCurrentPass(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">New Password</label>
-              <input
-                type="password"
-                required
-                value={newPass}
-                onChange={(e) => setNewPass(e.target.value)}
-                placeholder="At least 6 characters"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Confirm New Password</label>
-              <input
-                type="password"
-                required
-                value={confirmPass}
-                onChange={(e) => setConfirmPass(e.target.value)}
-                placeholder="Re-type new password"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-hidden focus:border-indigo-500"
-              />
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="submit"
-                className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl transition-colors"
-              >
-                Update Password
-              </button>
-            </div>
-          </form>
-        </div>
+          ) : (
+            userLikedPosts.map(p => <PostCard key={p.id} post={p} />)
+          )
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 {
-  "name": "AuraStore",
-  "description": "An advanced full-stack e-commerce platform with real-time Express REST API, connected frontend, interactive product catalog, instant search & filters, shopping cart, checkout with thank-you order pipeline, reviews, and admin dashboard.",
+  "name": "SocialConnect",
+  "description": "An advanced full-stack mini social media platform with Express REST backend, authentication, user profiles, posts feed with images, likes & comments, follow system, user search, notifications, dark mode, and thank-you celebration page.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

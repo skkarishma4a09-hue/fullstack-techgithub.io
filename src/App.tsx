@@ -1,85 +1,141 @@
 import React from 'react';
-import { StoreProvider, useStore } from './context/StoreContext';
+import { SocialProvider, useSocial } from './context/SocialContext';
 import { Navbar } from './components/Navbar';
-import { Footer } from './components/Footer';
+import { Sidebar } from './components/Sidebar';
+import { RightSidebar } from './components/RightSidebar';
+import { BottomNav } from './components/BottomNav';
 import { Toast } from './components/Toast';
 
+// Modals
+import { CreatePostModal } from './components/CreatePostModal';
+import { EditProfileModal } from './components/EditProfileModal';
+import { FollowListModal } from './components/FollowListModal';
+import { LogoutModal } from './components/LogoutModal';
+import { StoryViewerModal } from './components/StoryViewerModal';
+import { CreateStoryModal } from './components/CreateStoryModal';
+
 // Pages
-import { HomePage } from './pages/HomePage';
-import { ProductsPage } from './pages/ProductsPage';
-import { ProductDetailsPage } from './pages/ProductDetailsPage';
-import { CartPage } from './pages/CartPage';
-import { CheckoutPage } from './pages/CheckoutPage';
-import { ThankYouPage } from './pages/ThankYouPage';
-import { OrdersPage } from './pages/OrdersPage';
-import { WishlistPage } from './pages/WishlistPage';
+import { FeedPage } from './pages/FeedPage';
+import { ExplorePage } from './pages/ExplorePage';
+import { PostDetailsPage } from './pages/PostDetailsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { NotificationsPage } from './pages/NotificationsPage';
+import { BookmarksPage } from './pages/BookmarksPage';
+import { MessagesPage } from './pages/MessagesPage';
+import { CreatorStudioPage } from './pages/CreatorStudioPage';
 import { AuthPages } from './pages/AuthPages';
-import { InvoicePage } from './pages/InvoicePage';
-import { AdminDashboard } from './pages/AdminDashboard';
-import { AdminProducts } from './pages/AdminProducts';
-import { AdminOrders } from './pages/AdminOrders';
-import { AdminUsers } from './pages/AdminUsers';
-import { NotFoundPage, ForbiddenPage } from './pages/ErrorPages';
+import { ThankYouPage } from './pages/ThankYouPage';
 
-const MainContent: React.FC = () => {
-  const { currentPage, currentUser } = useStore();
+const MainLayout: React.FC = () => {
+  const {
+    activePage,
+    isCreatePostOpen,
+    setIsCreatePostOpen,
+    isEditProfileOpen,
+    setIsEditProfileOpen
+  } = useSocial();
 
-  const renderCurrentPage = () => {
-    switch (currentPage) {
-      case 'home':
-        return <HomePage />;
-      case 'products':
-        return <ProductsPage />;
-      case 'product-details':
-        return <ProductDetailsPage />;
-      case 'cart':
-        return <CartPage />;
-      case 'checkout':
-        return <CheckoutPage />;
-      case 'thank-you':
-        return <ThankYouPage />;
-      case 'orders':
-        return <OrdersPage />;
-      case 'wishlist':
-        return <WishlistPage />;
+  const renderActivePage = () => {
+    switch (activePage) {
+      case 'feed':
+        return <FeedPage />;
+      case 'explore':
+        return <ExplorePage />;
+      case 'messages':
+        return <MessagesPage />;
+      case 'analytics':
+        return <CreatorStudioPage />;
+      case 'post-details':
+        return <PostDetailsPage />;
       case 'profile':
         return <ProfilePage />;
+      case 'notifications':
+        return <NotificationsPage />;
+      case 'bookmarks':
+        return <BookmarksPage />;
       case 'login':
         return <AuthPages initialMode="login" />;
       case 'register':
         return <AuthPages initialMode="register" />;
-      case 'invoice':
-        return <InvoicePage />;
-      case 'admin-dashboard':
-        return currentUser?.role === 'admin' ? <AdminDashboard /> : <ForbiddenPage />;
-      case 'admin-products':
-        return currentUser?.role === 'admin' ? <AdminProducts /> : <ForbiddenPage />;
-      case 'admin-orders':
-        return currentUser?.role === 'admin' ? <AdminOrders /> : <ForbiddenPage />;
-      case 'admin-users':
-        return currentUser?.role === 'admin' ? <AdminUsers /> : <ForbiddenPage />;
+      case 'thank-you':
+        return <ThankYouPage />;
       default:
-        return <NotFoundPage />;
+        return <FeedPage />;
     }
   };
 
+  const isWidePage = activePage === 'messages' || activePage === 'analytics';
+  const isDedicatedCenteredPage = activePage === 'login' || activePage === 'register' || activePage === 'thank-you';
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen bg-neutral-100/70 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 font-sans transition-colors duration-200 flex flex-col">
+      {/* Toast Feedback */}
       <Toast />
+
+      {/* Top Navbar */}
       <Navbar />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {renderCurrentPage()}
-      </main>
-      <Footer />
+
+      {/* Main Content Arena */}
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 pb-20 lg:pb-8">
+        {isDedicatedCenteredPage ? (
+          <div className="w-full max-w-4xl mx-auto">
+            {renderActivePage()}
+          </div>
+        ) : isWidePage ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Navigation Sidebar (desktop) */}
+            <aside className="hidden lg:block lg:col-span-3 sticky top-20">
+              <Sidebar />
+            </aside>
+            {/* Main Center Stream Wide */}
+            <main className="col-span-1 lg:col-span-9 min-w-0">
+              {renderActivePage()}
+            </main>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            {/* Left Navigation Sidebar (desktop) */}
+            <aside className="hidden md:block md:col-span-4 lg:col-span-3 sticky top-20">
+              <Sidebar />
+            </aside>
+
+            {/* Main Center Stream */}
+            <main className="col-span-1 md:col-span-8 lg:col-span-6 min-w-0">
+              {renderActivePage()}
+            </main>
+
+            {/* Right Trending & Recommendations Sidebar (desktop large) */}
+            <aside className="hidden lg:block lg:col-span-3 sticky top-20">
+              <RightSidebar />
+            </aside>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <BottomNav />
+
+      {/* Global Modals */}
+      <CreatePostModal
+        isOpen={isCreatePostOpen}
+        onClose={() => setIsCreatePostOpen(false)}
+      />
+      <EditProfileModal
+        isOpen={isEditProfileOpen}
+        onClose={() => setIsEditProfileOpen(false)}
+      />
+      <StoryViewerModal />
+      <CreateStoryModal />
+      <FollowListModal />
+      <LogoutModal />
     </div>
   );
 };
 
 export default function App() {
   return (
-    <StoreProvider>
-      <MainContent />
-    </StoreProvider>
+    <SocialProvider>
+      <MainLayout />
+    </SocialProvider>
   );
 }
