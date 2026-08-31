@@ -1,0 +1,6 @@
+{
+  "name": "AuraStore",
+  "description": "An advanced full-stack e-commerce platform with real-time Express REST API, connected frontend, interactive product catalog, instant search & filters, shopping cart, checkout with thank-you order pipeline, reviews, and admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

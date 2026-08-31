@@ -1,0 +1,250 @@
+import { Product } from '../types';
+
+export const INITIAL_PRODUCTS: Product[] = [
+  {
+    id: 'prod-1',
+    name: 'Sony WH-1000XM5 Wireless Noise-Canceling Headphones',
+    description: 'Industry-leading noise cancellation with two processors and 8 microphones. Exceptional sound quality with Hi-Res Audio, crystal clear hands-free calling, and up to 30-hour battery life with quick charging.',
+    price: 349.99,
+    originalPrice: 399.99,
+    category: 'Electronics',
+    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80',
+    stock: 24,
+    rating: 4.8,
+    numReviews: 142,
+    featured: true,
+    reviews: [
+      {
+        id: 'rev-1',
+        userId: 'user-demo-1',
+        userName: 'Alex Morgan',
+        rating: 5,
+        comment: 'Best noise canceling headphones I have ever used. Battery life is stellar!',
+        createdAt: '2026-08-15T14:30:00Z'
+      },
+      {
+        id: 'rev-2',
+        userId: 'user-demo-2',
+        userName: 'Sarah Chen',
+        rating: 4.5,
+        comment: 'Super comfortable for long flights and work calls. Audio fidelity is crisp.',
+        createdAt: '2026-08-20T09:15:00Z'
+      }
+    ],
+    createdAt: '2026-08-01T10:00:00Z'
+  },
+  {
+    id: 'prod-2',
+    name: 'Apple Watch Ultra 2 Smartwatch Titanium Case',
+    description: 'The most rugged and capable Apple Watch. Designed for endurance athletes, outdoor adventurers, and water sports lovers with precision dual-frequency GPS and up to 36 hours of battery life.',
+    price: 749.00,
+    originalPrice: 799.00,
+    category: 'Electronics',
+    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80',
+    stock: 15,
+    rating: 4.9,
+    numReviews: 98,
+    featured: true,
+    reviews: [
+      {
+        id: 'rev-3',
+        userId: 'user-demo-3',
+        userName: 'David Miller',
+        rating: 5,
+        comment: 'Built like a tank. The display is ultra-bright even in blazing sunlight.',
+        createdAt: '2026-08-18T16:20:00Z'
+      }
+    ],
+    createdAt: '2026-08-02T11:00:00Z'
+  },
+  {
+    id: 'prod-3',
+    name: 'Classic Vintage Leather Biker Jacket',
+    description: 'Handcrafted premium full-grain leather motorcycle jacket with tailored fit, heavy-duty YKK brass zippers, quilted interior lining, and weather-resistant finish.',
+    price: 189.50,
+    originalPrice: 249.99,
+    category: 'Fashion',
+    image: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80',
+    stock: 18,
+    rating: 4.7,
+    numReviews: 64,
+    featured: true,
+    reviews: [],
+    createdAt: '2026-08-03T12:00:00Z'
+  },
+  {
+    id: 'prod-4',
+    name: 'Minimalist Ceramic Espresso Cup Set (4-Piece)',
+    description: 'Artisanal matte ceramic coffee cups with natural oak coasters. Dishwasher safe, thermal retention double-wall feel, and modern Nordic minimalist aesthetic.',
+    price: 42.00,
+    originalPrice: 55.00,
+    category: 'Home',
+    image: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=800&q=80',
+    stock: 45,
+    rating: 4.6,
+    numReviews: 37,
+    featured: false,
+    reviews: [],
+    createdAt: '2026-08-04T13:00:00Z'
+  },
+  {
+    id: 'prod-5',
+    name: 'Hydrating Botanical Facial Serum & Glow Elixir',
+    description: 'Clean organic skincare formulated with cold-pressed rosehip oil, hyaluronic acid, vitamin C, and squalane for deep hydration, skin barrier repair, and radiant glow.',
+    price: 36.00,
+    originalPrice: 48.00,
+    category: 'Beauty',
+    image: 'https://images.unsplash.com/photo-1608248597359-07b9a5286591?auto=format&fit=crop&w=800&q=80',
+    stock: 60,
+    rating: 4.8,
+    numReviews: 89,
+    featured: true,
+    reviews: [],
+    createdAt: '2026-08-05T14:00:00Z'
+  },
+  {
+    id: 'prod-6',
+    name: 'Nike ZoomX Running Shoes High Performance',
+    description: 'Engineered for responsive cushioning, speed, and endurance. Breathable Flyknit mesh upper with ZoomX foam midsole for energy return with every stride.',
+    price: 159.99,
+    originalPrice: 190.00,
+    category: 'Sports',
+    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80',
+    stock: 22,
+    rating: 4.9,
+    numReviews: 215,
+    featured: true,
+    reviews: [],
+    createdAt: '2026-08-06T15:00:00Z'
+  },
+  {
+    id: 'prod-7',
+    name: 'Polarized Aviator Sunglasses Metallic Frame',
+    description: 'Classic teardrop aviators featuring UV400 polarized scratch-resistant lenses, lightweight stainless steel frame, and adjustable silicone nose pads.',
+    price: 49.99,
+    originalPrice: 75.00,
+    category: 'Accessories',
+    image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=800&q=80',
+    stock: 35,
+    rating: 4.5,
+    numReviews: 52,
+    featured: false,
+    reviews: [],
+    createdAt: '2026-08-07T16:00:00Z'
+  },
+  {
+    id: 'prod-8',
+    name: 'Mechanical Ergonomic RGB Gaming Keyboard',
+    description: 'Custom hot-swappable linear red switches, sound-dampening silicone layers, per-key RGB backlighting, and CNC aluminum top plate for tactile typing delight.',
+    price: 119.00,
+    originalPrice: 149.00,
+    category: 'Electronics',
+    image: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=800&q=80',
+    stock: 8, // Low stock demo!
+    rating: 4.7,
+    numReviews: 73,
+    featured: false,
+    reviews: [],
+    createdAt: '2026-08-08T17:00:00Z'
+  },
+  {
+    id: 'prod-9',
+    name: 'Urban Canvas & Leather Commuter Backpack',
+    description: 'Water-resistant waxed cotton canvas backpack with padded 16-inch laptop compartment, magnetic quick-release clasps, and ergonomic air-mesh shoulder straps.',
+    price: 79.99,
+    originalPrice: 99.99,
+    category: 'Accessories',
+    image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80',
+    stock: 28,
+    rating: 4.6,
+    numReviews: 44,
+    featured: false,
+    reviews: [],
+    createdAt: '2026-08-09T18:00:00Z'
+  },
+  {
+    id: 'prod-10',
+    name: 'Aromatherapy Essential Oil Diffuser & Ambient Lamp',
+    description: 'Ultrasonic whisper-quiet misting humidifier with 500ml water tank, 7-color soothing ambient LED lights, auto shut-off, and timer settings.',
+    price: 34.50,
+    originalPrice: 45.00,
+    category: 'Home',
+    image: 'https://images.unsplash.com/photo-1602928321679-560bb453f190?auto=format&fit=crop&w=800&q=80',
+    stock: 40,
+    rating: 4.7,
+    numReviews: 61,
+    featured: false,
+    reviews: [],
+    createdAt: '2026-08-10T19:00:00Z'
+  },
+  {
+    id: 'prod-11',
+    name: 'Premium Silk Satin Button-Down Shirt',
+    description: 'Luxurious 100% mulberry silk blouse with relaxed contemporary tailoring, mother-of-pearl buttons, and breathable lightweight feel.',
+    price: 95.00,
+    originalPrice: 130.00,
+    category: 'Fashion',
+    image: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=800&q=80',
+    stock: 14,
+    rating: 4.5,
+    numReviews: 29,
+    featured: false,
+    reviews: [],
+    createdAt: '2026-08-11T20:00:00Z'
+  },
+  {
+    id: 'prod-12',
+    name: 'Stainless Steel Insulated Thermal Gym Bottle (32oz)',
+    description: 'Double-walled vacuum insulated water bottle keeping liquids ice cold for 24 hours or piping hot for 12 hours. Sweat-free powder coat finish with leak-proof chug cap.',
+    price: 28.00,
+    originalPrice: 35.00,
+    category: 'Sports',
+    image: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80',
+    stock: 50,
+    rating: 4.9,
+    numReviews: 118,
+    featured: true,
+    reviews: [],
+    createdAt: '2026-08-12T21:00:00Z'
+  },
+  {
+    id: 'prod-13',
+    name: 'Luxury Velvet Matte Lipstick Collection',
+    description: 'Long-lasting high-pigment matte formulation enriched with Vitamin E and shea butter for intense color payoff without drying lips.',
+    price: 24.00,
+    originalPrice: 32.00,
+    category: 'Beauty',
+    image: 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=800&q=80',
+    stock: 3, // Low stock demo!
+    rating: 4.6,
+    numReviews: 83,
+    featured: false,
+    reviews: [],
+    createdAt: '2026-08-13T22:00:00Z'
+  },
+  {
+    id: 'prod-14',
+    name: 'Swiss Chronograph Automatic Stainless Watch',
+    description: 'Precision mechanical movement with sapphire crystal glass, 100m water resistance, tachymeter bezel, and luminous hands.',
+    price: 450.00,
+    originalPrice: 599.00,
+    category: 'Accessories',
+    image: 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=800&q=80',
+    stock: 6,
+    rating: 4.9,
+    numReviews: 41,
+    featured: true,
+    reviews: [],
+    createdAt: '2026-08-14T23:00:00Z'
+  }
+];
+
+export const CATEGORIES = [
+  { id: 'all', name: 'All Products', icon: 'Sparkles', count: 14 },
+  { id: 'Electronics', name: 'Electronics', icon: 'Smartphone', count: 3 },
+  { id: 'Fashion', name: 'Fashion', icon: 'Shirt', count: 2 },
+  { id: 'Home', name: 'Home & Living', icon: 'Home', count: 2 },
+  { id: 'Beauty', name: 'Beauty & Care', icon: 'Heart', count: 2 },
+  { id: 'Sports', name: 'Sports & Fitness', icon: 'Activity', count: 2 },
+  { id: 'Accessories', name: 'Accessories', icon: 'Watch', count: 3 }
+];
