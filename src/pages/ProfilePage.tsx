@@ -1,294 +1,286 @@
-import React, { useState } from 'react';
-import { useSocial } from '../context/SocialContext';
-import { PostCard } from '../components/PostCard';
+import React, { useState, useEffect } from 'react';
 import {
-  Calendar,
+  User as UserIcon,
+  Mail,
   MapPin,
-  Globe,
-  Edit3,
+  Briefcase,
+  Edit2,
   Check,
-  Sparkles,
-  Heart,
-  Grid,
-  FileText,
-  UserPlus
+  Save,
+  CheckCircle2,
+  Clock,
+  Kanban,
+  Award,
+  Sparkles
 } from 'lucide-react';
+import { useProject } from '../context/ProjectContext';
 
 export const ProfilePage: React.FC = () => {
-  const {
-    currentUser,
-    users,
-    posts,
-    activeProfileUserId,
-    setIsEditProfileOpen,
-    openFollowListModal,
-    toggleFollow,
-    navigateTo
-  } = useSocial();
+  const { currentUser, updateProfile, tasks, setSelectedTaskId } = useProject();
 
-  const [activeTab, setActiveTab] = useState<'posts' | 'media' | 'likes'>('posts');
+  const [isEditing, setIsEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [role, setRole] = useState('');
+  const [department, setDepartment] = useState('');
+  const [bio, setBio] = useState('');
+  const [location, setLocation] = useState('');
+  const [skillsString, setSkillsString] = useState('');
 
-  // Determine which user profile to show (defaults to activeProfileUserId, or currentUser, or user-1)
-  const targetId = activeProfileUserId || currentUser?.id || 'user-1';
-  const profileUser = users.find(u => u.id === targetId) || currentUser || users[0];
+  useEffect(() => {
+    if (currentUser) {
+      setName(currentUser.name || '');
+      setRole(currentUser.role || '');
+      setDepartment(currentUser.department || '');
+      setBio(currentUser.bio || '');
+      setLocation(currentUser.location || 'San Francisco, CA');
+      setSkillsString(currentUser.skills ? currentUser.skills.join(', ') : '');
+    }
+  }, [currentUser]);
 
-  const isSelf = currentUser?.id === profileUser.id;
-  const isFollowing = currentUser?.following.includes(profileUser.id);
+  if (!currentUser) return null;
 
-  // Filter posts
-  const userPosts = posts.filter(p => p.userId === profileUser.id);
-  const userMediaPosts = userPosts.filter(p => !!p.image);
-  const userLikedPosts = posts.filter(p => p.likes.includes(profileUser.id));
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const skills = skillsString
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
 
-  const totalLikesReceived = userPosts.reduce((acc, p) => acc + p.likes.length, 0);
+    await updateProfile({
+      name,
+      role,
+      department,
+      bio,
+      location,
+      skills
+    });
+    setIsEditing(false);
+  };
+
+  const assignedTasks = tasks.filter(t => t.assigneeId === currentUser.id);
+  const completedTasks = assignedTasks.filter(t => t.status === 'DONE');
+  const inProgressTasks = assignedTasks.filter(t => t.status === 'IN_PROGRESS');
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
-      {/* Profile Card Container */}
-      <div className="bg-white dark:bg-slate-800/90 rounded-3xl border border-slate-200 dark:border-slate-700/80 shadow-xs overflow-hidden">
-        {/* Cover Photo */}
-        <div className="h-40 sm:h-52 w-full bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 relative">
-          {profileUser.coverImage ? (
+    <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 max-w-5xl mx-auto w-full">
+      {/* Profile Header Card */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
             <img
-              src={profileUser.coverImage}
-              alt="Profile Cover"
-              className="w-full h-full object-cover"
+              src={currentUser.avatar}
+              alt={currentUser.name}
+              className="w-20 h-20 rounded-2xl object-cover border-2 border-indigo-500 shadow-md"
             />
-          ) : (
-            <div className="w-full h-full opacity-30 bg-pattern" />
-          )}
-        </div>
-
-        {/* Profile Details Header */}
-        <div className="px-5 sm:px-6 pb-6 pt-0 relative">
-          <div className="flex flex-wrap items-end justify-between gap-4 -mt-14 sm:-mt-16 mb-4">
-            {/* Avatar */}
-            <div className="relative">
-              <img
-                src={profileUser.avatar}
-                alt={profileUser.name}
-                className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover ring-4 ring-white dark:ring-slate-800 shadow-lg bg-white dark:bg-slate-800"
-              />
-              <span className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-800" />
-            </div>
-
-            {/* Profile Action Buttons */}
-            <div>
-              {isSelf ? (
-                <button
-                  onClick={() => setIsEditProfileOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-bold transition-all shadow-xs"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit Profile</span>
-                </button>
-              ) : (
-                <button
-                  onClick={() => toggleFollow(profileUser.id)}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-2xl text-xs font-bold transition-all shadow-xs ${
-                    isFollowing
-                      ? 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-white hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50'
-                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20'
-                  }`}
-                >
-                  {isFollowing ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Following</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus className="w-3.5 h-3.5" />
-                      <span>Follow</span>
-                    </>
-                  )}
-                </button>
-              )}
+            <div className="space-y-1">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
+                {currentUser.name}
+              </h1>
+              <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                {currentUser.role} • {currentUser.department || 'Engineering'}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5" />
+                <span>{currentUser.email}</span>
+                <span>•</span>
+                <MapPin className="w-3.5 h-3.5" />
+                <span>{currentUser.location || 'Remote'}</span>
+              </p>
             </div>
           </div>
 
-          {/* User Name & Badges */}
-          <div className="space-y-2">
+          <button
+            onClick={() => setIsEditing(!isEditing)}
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+            <span>{isEditing ? 'Cancel Edit' : 'Edit Profile'}</span>
+          </button>
+        </div>
+
+        {/* Edit Form or Bio display */}
+        {isEditing ? (
+          <form onSubmit={handleSave} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Professional Title / Role
+                </label>
+                <input
+                  type="text"
+                  value={role}
+                  onChange={e => setRole(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Department
+                </label>
+                <input
+                  type="text"
+                  value={department}
+                  onChange={e => setDepartment(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Location
+                </label>
+                <input
+                  type="text"
+                  value={location}
+                  onChange={e => setLocation(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                  {profileUser.name}
-                </h1>
-                {profileUser.badges?.map(b => (
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Bio & Background
+              </label>
+              <textarea
+                rows={3}
+                value={bio}
+                onChange={e => setBio(e.target.value)}
+                className="w-full p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Skills & Tech Stack (comma separated)
+              </label>
+              <input
+                type="text"
+                value={skillsString}
+                onChange={e => setSkillsString(e.target.value)}
+                placeholder="React, TypeScript, Node.js, MongoDB, JWT"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="px-4 py-2 rounded-xl text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-1.5 transition-colors"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-4">
+            {currentUser.bio && (
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                {currentUser.bio}
+              </p>
+            )}
+
+            {currentUser.skills && currentUser.skills.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                {currentUser.skills.map((s, idx) => (
                   <span
-                    key={b}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                    key={idx}
+                    className="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60 font-medium"
                   >
-                    <Sparkles className="w-2.5 h-2.5" />
-                    {b}
+                    {s}
                   </span>
                 ))}
               </div>
-              <p className="text-xs text-slate-400">@{profileUser.username}</p>
-            </div>
-
-            {/* Bio */}
-            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed max-w-xl">
-              {profileUser.bio}
-            </p>
-
-            {/* Meta Tags: Location, Website, Joined Date */}
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400 pt-1">
-              {profileUser.location && (
-                <div className="flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{profileUser.location}</span>
-                </div>
-              )}
-              {profileUser.website && (
-                <a
-                  href={profileUser.website}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline"
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                  <span>{profileUser.website.replace('https://', '')}</span>
-                </a>
-              )}
-              <div className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <span>Joined {profileUser.joinedDate}</span>
-              </div>
-            </div>
-
-            {/* Interactive Stats Metric Row */}
-            <div className="grid grid-cols-4 gap-2 pt-4 border-t border-slate-150 dark:border-slate-700/60 text-center">
-              <div className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-900/40">
-                <span className="block text-sm sm:text-base font-black text-slate-900 dark:text-white">
-                  {userPosts.length}
-                </span>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Posts
-                </span>
-              </div>
-
-              <button
-                onClick={() => openFollowListModal(profileUser.id, 'followers')}
-                className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-900/40 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
-              >
-                <span className="block text-sm sm:text-base font-black text-slate-900 dark:text-white">
-                  {profileUser.followers.length}
-                </span>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Followers
-                </span>
-              </button>
-
-              <button
-                onClick={() => openFollowListModal(profileUser.id, 'following')}
-                className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-900/40 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
-              >
-                <span className="block text-sm sm:text-base font-black text-slate-900 dark:text-white">
-                  {profileUser.following.length}
-                </span>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Following
-                </span>
-              </button>
-
-              <div className="p-2 rounded-2xl bg-slate-50 dark:bg-slate-900/40">
-                <span className="block text-sm sm:text-base font-black text-rose-500">
-                  {totalLikesReceived}
-                </span>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Likes
-                </span>
-              </div>
-            </div>
+            )}
           </div>
+        )}
+      </div>
+
+      {/* Assigned Tasks Portfolio */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              My Assigned Tasks
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Tasks assigned to you across all active workspace projects
+            </p>
+          </div>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
+            {assignedTasks.length} tasks
+          </span>
         </div>
-      </div>
 
-      {/* Profile Content Tabs */}
-      <div className="flex items-center bg-white dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
-        <button
-          onClick={() => setActiveTab('posts')}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeTab === 'posts'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          <span>Posts ({userPosts.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('media')}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeTab === 'media'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <Grid className="w-3.5 h-3.5" />
-          <span>Media ({userMediaPosts.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('likes')}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeTab === 'likes'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <Heart className="w-3.5 h-3.5" />
-          <span>Liked ({userLikedPosts.length})</span>
-        </button>
-      </div>
-
-      {/* Tab Contents */}
-      <div className="space-y-4">
-        {activeTab === 'posts' && (
-          userPosts.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-3xl p-10 border border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
-              No posts shared by @{profileUser.username} yet.
+        <div className="space-y-2.5">
+          {assignedTasks.length === 0 ? (
+            <div className="py-8 text-center text-slate-400 text-xs italic">
+              No tasks currently assigned to you.
             </div>
           ) : (
-            userPosts.map(p => <PostCard key={p.id} post={p} />)
-          )
-        )}
-
-        {activeTab === 'media' && (
-          userMediaPosts.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-3xl p-10 border border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
-              No photos or visual media uploaded yet.
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {userMediaPosts.map(p => (
-                <button
-                  key={p.id}
-                  onClick={() => navigateTo('post-details', { postId: p.id })}
-                  className="aspect-square rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 group focus:outline-hidden"
-                >
-                  <img
-                    src={p.image}
-                    alt="User media"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+            assignedTasks.map(t => (
+              <div
+                key={t.id}
+                onClick={() => setSelectedTaskId(t.id)}
+                className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      t.status === 'DONE'
+                        ? 'bg-emerald-500'
+                        : t.status === 'IN_PROGRESS'
+                        ? 'bg-indigo-500'
+                        : 'bg-amber-500'
+                    }`}
                   />
-                </button>
-              ))}
-            </div>
-          )
-        )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                      {t.title}
+                    </p>
+                    <p className="text-[11px] text-slate-400 font-mono">
+                      {t.projectKey ? `${t.projectKey}-${t.taskNumber}` : `TASK-${t.taskNumber}`} • Due {t.dueDate || 'No date'}
+                    </p>
+                  </div>
+                </div>
 
-        {activeTab === 'likes' && (
-          userLikedPosts.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-3xl p-10 border border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
-              No liked posts found.
-            </div>
-          ) : (
-            userLikedPosts.map(p => <PostCard key={p.id} post={p} />)
-          )
-        )}
+                <span
+                  className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    t.status === 'DONE'
+                      ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                      : t.status === 'IN_PROGRESS'
+                      ? 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {t.status}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

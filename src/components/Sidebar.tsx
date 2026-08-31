@@ -1,139 +1,212 @@
 import React from 'react';
-import { useSocial } from '../context/SocialContext';
 import {
-  Home,
-  Compass,
-  MessageCircle,
-  Bell,
-  BarChart3,
-  Bookmark,
-  User as UserIcon,
-  HeartHandshake,
-  PlusCircle,
-  LogOut,
+  LayoutDashboard,
+  Kanban,
+  FolderKanban,
+  Users,
+  UserCheck,
+  Plus,
   Sparkles,
-  Sliders
+  Database,
+  Download,
+  RotateCcw,
+  Code2,
+  ExternalLink,
+  Layers,
+  Flame,
+  CheckCircle,
+  HelpCircle
 } from 'lucide-react';
+import { useProject } from '../context/ProjectContext';
 import { PageType } from '../types';
 
 export const Sidebar: React.FC = () => {
   const {
+    currentPage,
+    setCurrentPage,
+    projects,
+    activeProject,
+    setActiveProject,
+    setIsCreateProjectOpen,
+    setIsCreateTaskOpen,
+    setIsAiCopilotOpen,
+    setIsTask3ShowcaseOpen,
+    resetDatabase,
+    exportDatabase,
     currentUser,
-    activePage,
-    notifications,
-    unreadMessagesCount,
-    navigateTo,
-    setIsCreatePostOpen,
-    setIsLogoutModalOpen
-  } = useSocial();
+    tasks
+  } = useProject();
 
-  const unreadNotifCount = notifications.filter(n => !n.isRead).length;
-
-  const navItems: { id: PageType; label: string; icon: React.FC<{ className?: string }>; badge?: number }[] = [
-    { id: 'feed', label: 'Home Feed', icon: Home },
-    { id: 'explore', label: 'Explore & Search', icon: Compass },
-    { id: 'messages', label: 'Messages', icon: MessageCircle, badge: unreadMessagesCount },
-    { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotifCount },
-    { id: 'analytics', label: 'Creator Studio', icon: BarChart3 },
-    { id: 'bookmarks', label: 'Saved Posts', icon: Bookmark },
-    { id: 'profile', label: 'My Profile', icon: UserIcon },
-    { id: 'thank-you', label: 'Platform Summary', icon: HeartHandshake }
+  const navItems: { id: PageType; label: string; icon: React.FC<{ className?: string }>; badge?: number | string }[] = [
+    { id: 'board', label: 'Kanban Board', icon: Kanban, badge: tasks.length },
+    { id: 'dashboard', label: 'Dashboard & Analytics', icon: LayoutDashboard },
+    { id: 'projects', label: 'Projects Portfolio', icon: FolderKanban, badge: projects.length },
+    { id: 'team', label: 'Team Members', icon: Users },
+    { id: 'profile', label: 'My Workspace', icon: UserCheck }
   ];
 
   return (
-    <aside className="hidden lg:flex flex-col justify-between w-64 sticky top-20 h-[calc(100vh-6rem)] pb-4">
-      {/* Navigation Links */}
-      <div className="space-y-5">
-        <nav className="space-y-1">
-          {navItems.map(item => {
-            const Icon = item.icon;
-            const isActive =
-              activePage === item.id ||
-              (item.id === 'profile' && activePage === 'profile' && currentUser?.id === currentUser?.id);
-
-            return (
-              <button
-                key={item.id}
-                id={`nav-link-${item.id}`}
-                onClick={() => {
-                  if (item.id === 'profile' && currentUser) {
-                    navigateTo('profile', { userId: currentUser.id });
-                  } else {
-                    navigateTo(item.id);
-                  }
-                }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-bold transition-all ${
-                  isActive
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20 translate-x-1'
-                    : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-neutral-500 dark:text-neutral-400'}`} />
-                  <span>{item.label}</span>
-                </div>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      isActive ? 'bg-white text-indigo-700' : 'bg-rose-500 text-white'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Big Create Post Button */}
-        {currentUser ? (
-          <button
-            id="sidebar-create-post-btn"
-            onClick={() => setIsCreatePostOpen(true)}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-extrabold shadow-lg shadow-indigo-600/25 transition-all hover:scale-[1.02] cursor-pointer"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Create New Post</span>
-          </button>
-        ) : (
-          <button
-            onClick={() => navigateTo('login')}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-md shadow-indigo-600/20 transition-all hover:scale-[1.02]"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Sign In to Post</span>
-          </button>
-        )}
+    <aside className="w-64 border-r border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col h-[calc(100vh-4rem)] shrink-0 transition-colors hidden md:flex">
+      {/* Top action: Quick Create Button */}
+      <div className="p-4 border-b border-slate-200/80 dark:border-slate-800/80">
+        <button
+          onClick={() => setIsCreateTaskOpen(true)}
+          className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm shadow-indigo-500/20 transition-all cursor-pointer group"
+        >
+          <Plus className="w-4 h-4 transition-transform group-hover:rotate-90" />
+          <span>Create New Task</span>
+        </button>
       </div>
 
-      {/* Bottom User Card */}
-      {currentUser && (
-        <div className="bg-white dark:bg-neutral-900 rounded-2xl p-3 border border-neutral-200 dark:border-neutral-800 shadow-xs flex items-center justify-between gap-2">
-          <button
-            onClick={() => navigateTo('profile', { userId: currentUser.id })}
-            className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-80 transition-opacity"
-          >
-            <img
-              src={currentUser.avatar}
-              alt={currentUser.name}
-              className="w-9 h-9 rounded-xl object-cover ring-2 ring-indigo-500/20 flex-shrink-0"
-            />
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate">{currentUser.name}</p>
-              <p className="text-[11px] text-neutral-400 truncate">@{currentUser.username}</p>
-            </div>
-          </button>
-
-          <button
-            onClick={() => setIsLogoutModalOpen(true)}
-            className="p-1.5 rounded-xl text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors flex-shrink-0"
-            title="Sign Out"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+      {/* Main Navigation Links */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+        <div>
+          <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 mb-2">
+            Navigation
+          </p>
+          <nav className="space-y-1">
+            {navItems.map(item => {
+              const Icon = item.icon;
+              const isActive最为 = currentPage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setCurrentPage(item.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-all ${
+                    isActive最为
+                      ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-semibold shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Icon className={`w-4 h-4 ${isActive最为 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                        isActive最为
+                          ? 'bg-indigo-200 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </div>
-      )}
+
+        {/* Project Section with "+ New" */}
+        <div>
+          <div className="px-3 flex items-center justify-between mb-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+              Active Projects
+            </p>
+            <button
+              onClick={() => setIsCreateProjectOpen(true)}
+              className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+              title="Create new project"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            {projects.map(p => {
+              const isSelected = activeProject?.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    setActiveProject(p);
+                    setCurrentPage('board');
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-left transition-all ${
+                    isSelected
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200/80 dark:border-slate-700'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/40'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    <span className="truncate font-medium">{p.name}</span>
+                  </div>
+                  <span className="text-[10px] font-mono uppercase text-slate-400 shrink-0">
+                    {p.key}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* AI & Innovation Tools */}
+        <div>
+          <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 mb-2">
+            Smart Features
+          </p>
+          <div className="space-y-1">
+            <button
+              onClick={() => setIsAiCopilotOpen(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-purple-700 dark:text-purple-300 bg-purple-50/60 dark:bg-purple-950/30 hover:bg-purple-100 dark:hover:bg-purple-950/60 transition-colors border border-purple-200/60 dark:border-purple-900/40"
+            >
+              <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+              <span>Gemini AI Task Breakdown</span>
+            </button>
+
+            <button
+              onClick={() => setIsTask3ShowcaseOpen(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors border border-emerald-200/60 dark:border-emerald-900/40"
+            >
+              <Code2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>CodeAlpha Task 3 Spec</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Footer: Database Actions & Internship Credits */}
+      <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/40 space-y-2">
+        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+          <span className="flex items-center gap-1">
+            <Database className="w-3 h-3 text-indigo-500" />
+            <span>MongoDB In-Memory</span>
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={resetDatabase}
+              title="Reset Database to Seed Data"
+              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+            <button
+              onClick={exportDatabase}
+              title="Export MongoDB State as JSON"
+              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            >
+              <Download className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+
+        {/* CodeAlpha Task 3 Badge */}
+        <div className="p-2 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800/40 text-[11px]">
+          <div className="flex items-center justify-between font-semibold text-indigo-900 dark:text-indigo-200">
+            <span>CodeAlpha Task 3</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          </div>
+          <p className="text-[10px] text-indigo-700 dark:text-indigo-300 mt-0.5">
+            Full-Stack Project Management Tool
+          </p>
+        </div>
+      </div>
     </aside>
   );
 };

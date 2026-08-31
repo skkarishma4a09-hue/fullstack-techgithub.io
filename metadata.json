@@ -1,6 +1,6 @@
 {
-  "name": "SocialConnect",
-  "description": "An advanced full-stack mini social media platform with Express REST backend, authentication, user profiles, posts feed with images, likes & comments, follow system, user search, notifications, dark mode, and thank-you celebration page.",
+  "name": "ProjectFlow",
+  "description": "An advanced full-stack Trello & Asana style Project Management tool with Kanban boards, real-time updates, task assignments, comments, team collaboration, KPI dashboards, and CodeAlpha Task 3 showcase.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

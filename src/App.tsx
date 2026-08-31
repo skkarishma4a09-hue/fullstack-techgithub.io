@@ -1,141 +1,138 @@
 import React from 'react';
-import { SocialProvider, useSocial } from './context/SocialContext';
+import { ProjectProvider, useProject } from './context/ProjectContext';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
-import { RightSidebar } from './components/RightSidebar';
-import { BottomNav } from './components/BottomNav';
-import { Toast } from './components/Toast';
-
-// Modals
-import { CreatePostModal } from './components/CreatePostModal';
-import { EditProfileModal } from './components/EditProfileModal';
-import { FollowListModal } from './components/FollowListModal';
-import { LogoutModal } from './components/LogoutModal';
-import { StoryViewerModal } from './components/StoryViewerModal';
-import { CreateStoryModal } from './components/CreateStoryModal';
-
-// Pages
-import { FeedPage } from './pages/FeedPage';
-import { ExplorePage } from './pages/ExplorePage';
-import { PostDetailsPage } from './pages/PostDetailsPage';
+import { KanbanBoard } from './components/KanbanBoard';
+import { DashboardPage } from './pages/DashboardPage';
+import { ProjectsPage } from './pages/ProjectsPage';
+import { TeamPage } from './pages/TeamPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { BookmarksPage } from './pages/BookmarksPage';
-import { MessagesPage } from './pages/MessagesPage';
-import { CreatorStudioPage } from './pages/CreatorStudioPage';
-import { AuthPages } from './pages/AuthPages';
-import { ThankYouPage } from './pages/ThankYouPage';
+import { TaskDetailModal } from './components/TaskDetailModal';
+import { CreateTaskModal } from './components/CreateTaskModal';
+import { CreateProjectModal } from './components/CreateProjectModal';
+import { AiTaskAssistantModal } from './components/AiTaskAssistantModal';
+import { NotificationsDrawer } from './components/NotificationsDrawer';
+import { CodeAlphaTask3Modal } from './components/CodeAlphaTask3Modal';
+import { AuthModal } from './components/AuthModal';
+import { ToastContainer } from './components/ToastContainer';
+import {
+  Kanban,
+  LayoutDashboard,
+  FolderKanban,
+  Users,
+  UserCheck,
+  Plus
+} from 'lucide-react';
+import { PageType } from './types';
 
 const MainLayout: React.FC = () => {
-  const {
-    activePage,
-    isCreatePostOpen,
-    setIsCreatePostOpen,
-    isEditProfileOpen,
-    setIsEditProfileOpen
-  } = useSocial();
+  const { currentPage, setCurrentPage, setIsCreateTaskOpen, isLoading } = useProject();
 
-  const renderActivePage = () => {
-    switch (activePage) {
-      case 'feed':
-        return <FeedPage />;
-      case 'explore':
-        return <ExplorePage />;
-      case 'messages':
-        return <MessagesPage />;
-      case 'analytics':
-        return <CreatorStudioPage />;
-      case 'post-details':
-        return <PostDetailsPage />;
+  const renderCurrentPage = () => {
+    switch (currentPage) {
+      case 'dashboard':
+        return <DashboardPage />;
+      case 'projects':
+        return <ProjectsPage />;
+      case 'team':
+        return <TeamPage />;
       case 'profile':
         return <ProfilePage />;
-      case 'notifications':
-        return <NotificationsPage />;
-      case 'bookmarks':
-        return <BookmarksPage />;
-      case 'login':
-        return <AuthPages initialMode="login" />;
-      case 'register':
-        return <AuthPages initialMode="register" />;
-      case 'thank-you':
-        return <ThankYouPage />;
+      case 'board':
       default:
-        return <FeedPage />;
+        return <KanbanBoard />;
     }
   };
 
-  const isWidePage = activePage === 'messages' || activePage === 'analytics';
-  const isDedicatedCenteredPage = activePage === 'login' || activePage === 'register' || activePage === 'thank-you';
+  const mobileNavItems: { id: PageType; label: string; icon: React.FC<{ className?: string }> }[] = [
+    { id: 'board', label: 'Board', icon: Kanban },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'projects', label: 'Projects', icon: FolderKanban },
+    { id: 'team', label: 'Team', icon: Users },
+    { id: 'profile', label: 'Profile', icon: UserCheck }
+  ];
+
+  if (isLoading) {
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-slate-900 text-white space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-500 to-cyan-400 flex items-center justify-center animate-bounce shadow-lg shadow-indigo-500/30">
+          <Kanban className="w-7 h-7 text-white" />
+        </div>
+        <p className="text-sm font-semibold tracking-wide text-slate-300">
+          Loading ProjectFlow Workspace...
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-neutral-100/70 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 font-sans transition-colors duration-200 flex flex-col">
-      {/* Toast Feedback */}
-      <Toast />
-
-      {/* Top Navbar */}
+    <div className="min-h-screen flex flex-col bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors selection:bg-indigo-500 selection:text-white">
+      {/* Top Header Navbar */}
       <Navbar />
 
-      {/* Main Content Arena */}
-      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 pb-20 lg:pb-8">
-        {isDedicatedCenteredPage ? (
-          <div className="w-full max-w-4xl mx-auto">
-            {renderActivePage()}
-          </div>
-        ) : isWidePage ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Navigation Sidebar (desktop) */}
-            <aside className="hidden lg:block lg:col-span-3 sticky top-20">
-              <Sidebar />
-            </aside>
-            {/* Main Center Stream Wide */}
-            <main className="col-span-1 lg:col-span-9 min-w-0">
-              {renderActivePage()}
-            </main>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-            {/* Left Navigation Sidebar (desktop) */}
-            <aside className="hidden md:block md:col-span-4 lg:col-span-3 sticky top-20">
-              <Sidebar />
-            </aside>
+      {/* Main Container */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left Structural Sidebar */}
+        <Sidebar />
 
-            {/* Main Center Stream */}
-            <main className="col-span-1 md:col-span-8 lg:col-span-6 min-w-0">
-              {renderActivePage()}
-            </main>
-
-            {/* Right Trending & Recommendations Sidebar (desktop large) */}
-            <aside className="hidden lg:block lg:col-span-3 sticky top-20">
-              <RightSidebar />
-            </aside>
-          </div>
-        )}
+        {/* Dynamic Page Canvas */}
+        <main className="flex-1 flex flex-col overflow-hidden pb-16 md:pb-0">
+          {renderCurrentPage()}
+        </main>
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <BottomNav />
+      <div className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-2 z-30">
+        {mobileNavItems.map(item => {
+          const Icon = item.icon;
+          const isActive = currentPage === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setCurrentPage(item.id)}
+              className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors ${
+                isActive
+                  ? 'text-indigo-600 dark:text-indigo-400 font-bold'
+                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-5 h-5 mb-0.5" />
+              <span className="text-[10px]">{item.label}</span>
+            </button>
+          );
+        })}
+        {/* Quick Add Floating Trigger on Mobile */}
+        <button
+          onClick={() => setIsCreateTaskOpen(true)}
+          className="flex flex-col items-center justify-center px-2 text-indigo-600 dark:text-indigo-400"
+          title="Create Task"
+        >
+          <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-md">
+            <Plus className="w-4 h-4" />
+          </div>
+          <span className="text-[10px] mt-0.5">New</span>
+        </button>
+      </div>
 
-      {/* Global Modals */}
-      <CreatePostModal
-        isOpen={isCreatePostOpen}
-        onClose={() => setIsCreatePostOpen(false)}
-      />
-      <EditProfileModal
-        isOpen={isEditProfileOpen}
-        onClose={() => setIsEditProfileOpen(false)}
-      />
-      <StoryViewerModal />
-      <CreateStoryModal />
-      <FollowListModal />
-      <LogoutModal />
+      {/* Modals and Drawers */}
+      <TaskDetailModal />
+      <CreateTaskModal />
+      <CreateProjectModal />
+      <AiTaskAssistantModal />
+      <NotificationsDrawer />
+      <CodeAlphaTask3Modal />
+      <AuthModal />
+      <ToastContainer />
     </div>
   );
 };
 
-export default function App() {
+export function App() {
   return (
-    <SocialProvider>
+    <ProjectProvider>
       <MainLayout />
-    </SocialProvider>
+    </ProjectProvider>
   );
 }
+
+export default App;

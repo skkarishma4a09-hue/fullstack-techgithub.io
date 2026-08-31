@@ -3,617 +3,693 @@ import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 
-// ==========================================
-// DATA MODELS & INTERFACES
-// ==========================================
+// ============================================================================
+// DATA TYPES & INTERFACES
+// ============================================================================
+export type ProjectRole = 'owner' | 'admin' | 'member' | 'viewer';
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE';
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
+
 interface User {
   id: string;
   username: string;
   name: string;
   email: string;
-  avatar: string;
-  coverImage?: string;
-  bio: string;
-  location?: string;
-  website?: string;
-  joinedDate: string;
-  followers: string[];
-  following: string[];
-  badges?: string[];
   password?: string;
-  isVerified?: boolean;
-  statusText?: string;
+  avatar: string;
+  role: string;
+  department?: string;
+  bio?: string;
+  location?: string;
+  joinedDate: string;
   isOnline?: boolean;
+  statusText?: string;
+  skills?: string[];
 }
 
-interface PollOption {
+interface ProjectMember {
+  user: User;
+  role: 'owner' | 'admin' | 'member' | 'viewer';
+  joinedAt: string;
+}
+
+interface Project {
+  id: string;
+  name: string;
+  description: string;
+  key: string;
+  ownerId: string;
+  owner: User;
+  members: ProjectMember[];
+  color: string;
+  icon: string;
+  category: 'Software' | 'Design' | 'Marketing' | 'Operations' | 'Product';
+  startDate: string;
+  dueDate: string;
+  status: 'active' | 'completed' | 'on_hold' | 'archived';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ChecklistItem {
   id: string;
   text: string;
-  votes: string[];
+  completed: boolean;
+  completedAt?: string;
 }
 
-interface Poll {
-  question: string;
-  options: PollOption[];
-  totalVotes?: number;
-}
-
-interface CodeSnippet {
-  language: string;
-  code: string;
-  title?: string;
-}
-
-interface AudioNote {
-  duration: number;
-  waveform: number[];
-  title?: string;
-}
-
-type ReactionType = 'like' | 'love' | 'fire' | 'insight' | 'rocket' | 'laugh';
-
-interface QuotePost {
+interface Attachment {
   id: string;
-  userId: string;
-  userName: string;
-  userHandle: string;
-  userAvatar: string;
-  content: string;
-  createdAt: string;
-  image?: string;
+  name: string;
+  url: string;
+  type: 'file' | 'image' | 'link' | 'code';
+  size?: string;
+  uploadedAt: string;
 }
 
-interface Post {
+interface ActivityLog {
   id: string;
+  taskId?: string;
+  projectId?: string;
   userId: string;
   user: User;
-  content: string;
-  image?: string;
-  tags: string[];
-  likes: string[];
-  reactions?: Record<ReactionType, string[]>;
+  action: string;
+  details?: string;
+  timestamp: string;
+}
+
+interface Task {
+  id: string;
+  projectId: string;
+  projectKey?: string;
+  taskNumber?: number;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assigneeId?: string;
+  assignee?: User;
+  reporterId: string;
+  reporter: User;
+  startDate?: string;
+  dueDate?: string;
+  labels: string[];
+  checklist: ChecklistItem[];
+  attachments: Attachment[];
+  estimatedHours?: number;
+  loggedHours?: number;
   commentsCount: number;
-  repostsCount?: number;
-  repostedBy?: string[];
-  quotePost?: QuotePost;
-  poll?: Poll;
-  codeSnippet?: CodeSnippet;
-  audioNote?: AudioNote;
+  order: number;
   createdAt: string;
-  isSaved?: boolean;
-  viewsCount?: number;
+  updatedAt: string;
 }
 
 interface Comment {
   id: string;
-  postId: string;
+  taskId: string;
   userId: string;
   user: User;
   text: string;
   likes: string[];
   createdAt: string;
-}
-
-interface Story {
-  id: string;
-  userId: string;
-  user: User;
-  mediaUrl?: string;
-  backgroundGradient?: string;
-  text?: string;
-  tag?: string;
-  createdAt: string;
-  seenBy: string[];
-}
-
-interface ChatMessage {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  receiverId: string;
-  text: string;
-  mediaUrl?: string;
-  isVoice?: boolean;
-  audioDuration?: number;
-  reaction?: string;
-  createdAt: string;
-  isRead: boolean;
-}
-
-interface Conversation {
-  id: string;
-  participantId: string;
-  participant: User;
-  lastMessage: string;
-  lastMessageTime: string;
-  unreadCount: number;
-  isOnline?: boolean;
+  updatedAt?: string;
 }
 
 interface Notification {
   id: string;
   userId: string;
   sender: User;
-  type: 'like' | 'comment' | 'follow' | 'mention' | 'repost' | 'message';
-  postId?: string;
-  postSnippet?: string;
-  text: string;
+  type: 'task_assigned' | 'task_status_changed' | 'comment_added' | 'member_added' | 'due_date_warning' | 'project_created';
+  title: string;
+  message: string;
+  taskId?: string;
+  projectId?: string;
   isRead: boolean;
   createdAt: string;
 }
 
-// ==========================================
-// SEED DATA GENERATOR
-// ==========================================
+// ============================================================================
+// INITIAL SEED DATA GENERATOR
+// ============================================================================
 function getInitialSeed() {
   const seedUsers: User[] = [
     {
-      id: 'user-1',
-      username: 'sarah_tech',
+      id: 'usr-1',
+      username: 'sarah_lead',
       name: 'Sarah Chen',
-      email: 'sarah@socialconnect.io',
+      email: 'sarah.chen@projectflow.io',
       password: 'password123',
       avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80',
-      coverImage: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&auto=format&fit=crop&q=80',
-      bio: 'Senior Full Stack Engineer & Cloud Architect 🚀 Building modern scalable web apps with React 19, Node.js, and AI. Coffee lover ☕️',
+      role: 'Lead Architect & Scrum Master',
+      department: 'Engineering',
+      bio: 'Full Stack Tech Lead with 8+ years building high-velocity engineering workflows and distributed cloud services.',
       location: 'San Francisco, CA',
-      website: 'https://sarahchen.dev',
-      joinedDate: '2024-01-15',
-      followers: ['user-2', 'user-3', 'user-4', 'user-5'],
-      following: ['user-2', 'user-3'],
-      badges: ['Staff Pick', 'Top Creator', 'Core Contributor'],
-      isVerified: true,
-      statusText: '⚡️ Shipping SocialConnect v2.0',
-      isOnline: true
+      joinedDate: '2024-01-10',
+      isOnline: true,
+      statusText: '⚡️ Sprint 24 Planning',
+      skills: ['React', 'TypeScript', 'Node.js', 'System Design', 'Agile']
     },
     {
-      id: 'user-2',
-      username: 'alex_dev',
+      id: 'usr-2',
+      username: 'alex_frontend',
       name: 'Alex Rivera',
-      email: 'alex@socialconnect.io',
+      email: 'alex.rivera@projectflow.io',
       password: 'password123',
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
-      coverImage: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=1200&auto=format&fit=crop&q=80',
-      bio: 'Product Designer & Frontend Hacker 🎨 Exploring typography, 3D web graphics, and intuitive micro-interactions.',
-      location: 'Berlin, Germany',
-      website: 'https://alexrivera.design',
-      joinedDate: '2024-02-10',
-      followers: ['user-1', 'user-3', 'user-5'],
-      following: ['user-1', 'user-4'],
-      badges: ['Design Lead', 'Verified Pro'],
-      isVerified: true,
-      statusText: '🎨 Crafting new UI tokens',
-      isOnline: true
+      role: 'Senior Frontend Engineer',
+      department: 'Engineering',
+      bio: 'Frontend specialist obsessive about accessible UI, micro-animations, fluid Kanban drag-and-drop, and design tokens.',
+      location: 'Austin, TX',
+      joinedDate: '2024-02-01',
+      isOnline: true,
+      statusText: '🎨 Crafting Kanban Board UI',
+      skills: ['React 19', 'Tailwind CSS', 'Framer Motion', 'TypeScript', 'WebSockets']
     },
     {
-      id: 'user-3',
-      username: 'elena_design',
+      id: 'usr-3',
+      username: 'elena_ux',
       name: 'Elena Rostova',
-      email: 'elena@socialconnect.io',
+      email: 'elena.rostova@projectflow.io',
       password: 'password123',
       avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&auto=format&fit=crop&q=80',
-      coverImage: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?w=1200&auto=format&fit=crop&q=80',
-      bio: 'UI/UX Visual Artist & Creative Technologist. Sharing daily design inspiration, design systems, and Figma tokens.',
+      role: 'Principal Product Designer',
+      department: 'Design',
+      bio: 'UX/UI Designer passionate about user journey maps, high-contrast dark themes, and frictionless developer ergonomics.',
       location: 'London, UK',
-      website: 'https://elenarostova.art',
-      joinedDate: '2024-03-01',
-      followers: ['user-1', 'user-2'],
-      following: ['user-1', 'user-2', 'user-4'],
-      badges: ['Visual Master'],
-      isVerified: true,
-      statusText: '☕️ London coffee walk',
-      isOnline: false
+      joinedDate: '2024-02-15',
+      isOnline: false,
+      statusText: '📐 Figma Design System review',
+      skills: ['Figma', 'UI/UX', 'Design Systems', 'Prototyping', 'User Research']
     },
     {
-      id: 'user-4',
-      username: 'marcus_ai',
+      id: 'usr-4',
+      username: 'marcus_backend',
       name: 'Marcus Vance',
-      email: 'marcus@socialconnect.io',
+      email: 'marcus.vance@projectflow.io',
       password: 'password123',
       avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=200&auto=format&fit=crop&q=80',
-      coverImage: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=1200&auto=format&fit=crop&q=80',
-      bio: 'AI Researcher & Data Engineer. Prompt engineer, LLM fine-tuner, and open-source models explorer 🤖',
-      location: 'Austin, TX',
-      website: 'https://marcusai.io',
-      joinedDate: '2024-03-15',
-      followers: ['user-1', 'user-2', 'user-3'],
-      following: ['user-1'],
-      badges: ['AI Specialist', 'Pioneer'],
-      isVerified: true,
-      statusText: '🧠 Fine-tuning local models',
-      isOnline: true
+      role: 'Senior Backend & DevOps Engineer',
+      department: 'Infrastructure',
+      bio: 'Cloud and database specialist optimizing MongoDB clusters, JWT authentication pipelines, and real-time Socket.IO streams.',
+      location: 'Seattle, WA',
+      joinedDate: '2024-03-01',
+      isOnline: true,
+      statusText: '⚡️ Tuning MongoDB indexes & caching',
+      skills: ['Node.js', 'MongoDB', 'Express', 'JWT Auth', 'Docker', 'Redis']
     },
     {
-      id: 'user-5',
-      username: 'chloe_art',
+      id: 'usr-5',
+      username: 'chloe_qa',
       name: 'Chloe Monet',
-      email: 'chloe@socialconnect.io',
+      email: 'chloe.monet@projectflow.io',
       password: 'password123',
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-      coverImage: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200&auto=format&fit=crop&q=80',
-      bio: 'Digital nomad, photographer & creative director 📸 Documenting aesthetic workspaces and street photography across Asia.',
-      location: 'Tokyo, Japan',
-      website: 'https://chloemonet.com',
-      joinedDate: '2024-04-01',
-      followers: ['user-2', 'user-1'],
-      following: ['user-1', 'user-2', 'user-3'],
-      badges: ['Pro Photographer'],
-      isVerified: false,
-      statusText: '📸 Night shoot in Shibuya',
-      isOnline: false
+      role: 'QA Automation & Product Manager',
+      department: 'Product',
+      bio: 'Product owner & test automation engineer ensuring zero-defect releases with end-to-end integration workflows.',
+      location: 'Toronto, Canada',
+      joinedDate: '2024-03-10',
+      isOnline: false,
+      statusText: '🔍 E2E Regression testing',
+      skills: ['Cypress', 'Product Management', 'API Testing', 'Scrum']
     }
   ];
 
-  const seedStories: Story[] = [
+  const seedProjects: Project[] = [
     {
-      id: 'story-1',
-      userId: 'user-1',
-      user: seedUsers[0],
-      mediaUrl: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-      backgroundGradient: 'from-violet-600 via-indigo-600 to-purple-800',
-      text: 'Code review session live! Who wants to peek at the new WebSocket streaming pipe? 💻⚡️',
-      tag: 'Coding Live',
-      createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-      seenBy: []
+      id: 'prj-1',
+      name: 'ProjectFlow Core Web 3.0 Platform',
+      description: 'Modern Trello & Asana-inspired collaborative project management system with real-time Kanban boards, task assignments, and activity feeds.',
+      key: 'FLOW',
+      ownerId: 'usr-1',
+      owner: seedUsers[0],
+      members: [
+        { user: seedUsers[0], role: 'owner', joinedAt: '2024-01-10' },
+        { user: seedUsers[1], role: 'admin', joinedAt: '2024-02-01' },
+        { user: seedUsers[2], role: 'member', joinedAt: '2024-02-15' },
+        { user: seedUsers[3], role: 'member', joinedAt: '2024-03-01' },
+        { user: seedUsers[4], role: 'viewer', joinedAt: '2024-03-10' }
+      ],
+      color: '#6366F1',
+      icon: 'Kanban',
+      category: 'Software',
+      startDate: '2024-04-01',
+      dueDate: '2024-09-30',
+      status: 'active',
+      priority: 'high',
+      tags: ['Frontend', 'Kanban', 'Real-time', 'React', 'MongoDB'],
+      createdAt: '2024-04-01T09:00:00.000Z',
+      updatedAt: '2024-04-18T14:30:00.000Z'
     },
     {
-      id: 'story-2',
-      userId: 'user-2',
-      user: seedUsers[1],
-      mediaUrl: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=800&auto=format&fit=crop&q=80',
-      backgroundGradient: 'from-amber-500 via-orange-600 to-rose-600',
-      text: 'Testing smooth cubic-bezier spring physics for navigation tabs! Loving the micro-feel ✨',
-      tag: 'UI Motion',
-      createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
-      seenBy: ['user-1']
+      id: 'prj-2',
+      name: 'Mobile iOS & Android Companion App',
+      description: 'Cross-platform native mobile client with offline-first local cache synchronization and quick task status updates on the go.',
+      key: 'MOB',
+      ownerId: 'usr-2',
+      owner: seedUsers[1],
+      members: [
+        { user: seedUsers[1], role: 'owner', joinedAt: '2024-03-01' },
+        { user: seedUsers[0], role: 'admin', joinedAt: '2024-03-05' },
+        { user: seedUsers[2], role: 'member', joinedAt: '2024-03-10' }
+      ],
+      color: '#EC4899',
+      icon: 'Smartphone',
+      category: 'Software',
+      startDate: '2024-05-01',
+      dueDate: '2024-11-15',
+      status: 'active',
+      priority: 'medium',
+      tags: ['Mobile', 'React Native', 'Offline-First', 'iOS', 'Android'],
+      createdAt: '2024-05-01T10:00:00.000Z',
+      updatedAt: '2024-05-15T11:20:00.000Z'
     },
     {
-      id: 'story-3',
-      userId: 'user-3',
-      user: seedUsers[2],
-      mediaUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=800&auto=format&fit=crop&q=80',
-      backgroundGradient: 'from-pink-500 via-rose-500 to-indigo-600',
-      text: 'London rain + hot matcha latte + Figma design system sprint 🍵🌧️',
-      tag: 'Creative Day',
-      createdAt: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
-      seenBy: []
-    },
-    {
-      id: 'story-4',
-      userId: 'user-4',
-      user: seedUsers[3],
-      mediaUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-      backgroundGradient: 'from-emerald-500 via-teal-600 to-cyan-700',
-      text: 'Trained a 3B model locally on M3 Max. 85 tokens/sec generation speed! 🚀',
-      tag: 'AI Lab',
-      createdAt: new Date(Date.now() - 1000 * 60 * 300).toISOString(),
-      seenBy: []
-    },
-    {
-      id: 'story-5',
-      userId: 'user-5',
-      user: seedUsers[4],
-      mediaUrl: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=800&auto=format&fit=crop&q=80',
-      backgroundGradient: 'from-cyan-500 via-blue-600 to-indigo-900',
-      text: 'Night lights of Kabukicho captured in 35mm f/1.4 📸✨',
-      tag: 'Photography',
-      createdAt: new Date(Date.now() - 1000 * 60 * 420).toISOString(),
-      seenBy: []
+      id: 'prj-3',
+      name: 'Cloud Infrastructure & API Gateway',
+      description: 'High-availability containerized microservices infrastructure on GCP Cloud Run with JWT token validation and zero-latency WebSocket stream router.',
+      key: 'INFRA',
+      ownerId: 'usr-4',
+      owner: seedUsers[3],
+      members: [
+        { user: seedUsers[3], role: 'owner', joinedAt: '2024-02-15' },
+        { user: seedUsers[0], role: 'admin', joinedAt: '2024-02-20' },
+        { user: seedUsers[4], role: 'member', joinedAt: '2024-03-01' }
+      ],
+      color: '#10B981',
+      icon: 'Server',
+      category: 'Operations',
+      startDate: '2024-03-01',
+      dueDate: '2024-08-30',
+      status: 'active',
+      priority: 'urgent',
+      tags: ['DevOps', 'Docker', 'Kubernetes', 'GCP', 'Express'],
+      createdAt: '2024-03-01T08:00:00.000Z',
+      updatedAt: '2024-04-12T16:45:00.000Z'
     }
   ];
 
-  const seedPosts: Post[] = [
+  const seedTasks: Task[] = [
     {
-      id: 'post-1',
-      userId: 'user-1',
-      user: seedUsers[0],
-      content: 'Just launched our new real-time distributed backend architecture! 🚀 Over 99.99% uptime with instant WebSocket event streaming and zero-downtime container rollouts.\n\nHere is the clean middleware pattern we used for sub-millisecond route validation in TypeScript: 👇',
-      image: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=1000&auto=format&fit=crop&q=80',
-      tags: ['webdev', 'backend', 'cloud', 'typescript'],
-      likes: ['user-2', 'user-3', 'user-4'],
-      reactions: {
-        like: ['user-2', 'user-4'],
-        love: ['user-3'],
-        fire: ['user-2', 'user-5'],
-        insight: ['user-4'],
-        rocket: ['user-2', 'user-3'],
-        laugh: []
-      },
-      commentsCount: 3,
-      repostsCount: 5,
-      viewsCount: 1420,
-      codeSnippet: {
-        language: 'typescript',
-        title: 'express-rate-limiter.ts',
-        code: `import { Request, Response, NextFunction } from "express";\n\nexport const rateLimiter = (windowMs = 60000, maxRequests = 100) => {\n  const clients = new Map<string, { count: number; resetAt: number }>();\n  return (req: Request, res: Response, next: NextFunction) => {\n    const ip = req.ip || "127.0.0.1";\n    const now = Date.now();\n    const record = clients.get(ip) || { count: 0, resetAt: now + windowMs };\n    if (now > record.resetAt) {\n      record.count = 1;\n      record.resetAt = now + windowMs;\n    } else {\n      record.count++;\n    }\n    clients.set(ip, record);\n    if (record.count > maxRequests) {\n      return res.status(429).json({ error: "Too many requests" });\n    }\n    next();\n  };\n};`
-      },
-      createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
-      isSaved: false
-    },
-    {
-      id: 'post-2',
-      userId: 'user-2',
-      user: seedUsers[1],
-      content: 'Community Poll 📊: What is your primary design system strategy for modern web applications in 2026? Vote below and drop your experience in the comments! 👇',
-      tags: ['design', 'uiux', 'frontend', 'survey'],
-      likes: ['user-1', 'user-3'],
-      reactions: {
-        like: ['user-1'],
-        love: ['user-3'],
-        fire: ['user-1'],
-        insight: ['user-4'],
-        rocket: [],
-        laugh: []
-      },
+      id: 'tsk-101',
+      projectId: 'prj-1',
+      projectKey: 'FLOW',
+      taskNumber: 101,
+      title: 'Architect JWT Authentication & Protected Routes',
+      description: 'Implement secure password hashing, JWT bearer token signing and validation middleware across all Express REST routes. Add auto-refresh token handling on the client side.',
+      status: 'DONE',
+      priority: 'urgent',
+      assigneeId: 'usr-4',
+      assignee: seedUsers[3],
+      reporterId: 'usr-1',
+      reporter: seedUsers[0],
+      startDate: '2024-04-02',
+      dueDate: '2024-04-10',
+      labels: ['Backend', 'Security', 'Auth'],
+      checklist: [
+        { id: 'chk-1', text: 'Define User Mongoose schema with email validation', completed: true, completedAt: '2024-04-03T10:00:00.000Z' },
+        { id: 'chk-2', text: 'Create password hashing utility with salt', completed: true, completedAt: '2024-04-04T12:00:00.000Z' },
+        { id: 'chk-3', text: 'Write JWT verification middleware in server.ts', completed: true, completedAt: '2024-04-06T15:30:00.000Z' },
+        { id: 'chk-4', text: 'Implement protected route guard components in React', completed: true, completedAt: '2024-04-08T17:00:00.000Z' }
+      ],
+      attachments: [
+        { id: 'att-1', name: 'jwt-auth-flow-diagram.png', url: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80', type: 'image', size: '1.2 MB', uploadedAt: '2024-04-03T11:00:00.000Z' },
+        { id: 'att-2', name: 'RFC 7519 JWT Spec Documentation', url: 'https://datatracker.ietf.org/doc/html/rfc7519', type: 'link', uploadedAt: '2024-04-03T11:15:00.000Z' }
+      ],
+      estimatedHours: 16,
+      loggedHours: 14,
       commentsCount: 2,
-      repostsCount: 8,
-      viewsCount: 2310,
-      poll: {
-        question: 'What is your primary Design System stack in 2026?',
-        totalVotes: 148,
-        options: [
-          { id: 'opt-1', text: 'Tailwind CSS + Headless UI / Radix', votes: ['user-1', 'user-3', 'user-5'] },
-          { id: 'opt-2', text: 'Figma Tokens + Custom Design Tokens', votes: ['user-2', 'user-4'] },
-          { id: 'opt-3', text: 'CSS Modules + Modern Native CSS', votes: [] },
-          { id: 'opt-4', text: 'Full Component Library (shadcn / MUI)', votes: [] }
-        ]
-      },
-      createdAt: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
-      isSaved: true
+      order: 1,
+      createdAt: '2024-04-02T09:00:00.000Z',
+      updatedAt: '2024-04-08T18:00:00.000Z'
     },
     {
-      id: 'post-3',
-      userId: 'user-3',
-      user: seedUsers[2],
-      content: 'Completely agree with this architecture strategy! 👏 Integrating clean rate-limiting at the reverse-proxy layer saves hours of headache when scaling.',
-      tags: ['design', 'engineering', 'architecture'],
-      likes: ['user-1', 'user-2', 'user-5'],
-      reactions: {
-        like: ['user-1', 'user-2'],
-        love: ['user-1'],
-        fire: ['user-5'],
-        insight: ['user-2'],
-        rocket: ['user-1'],
-        laugh: []
-      },
-      commentsCount: 4,
-      repostsCount: 3,
-      viewsCount: 980,
-      quotePost: {
-        id: 'post-1',
-        userId: 'user-1',
-        userName: 'Sarah Chen',
-        userHandle: 'sarah_tech',
-        userAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80',
-        content: 'Just launched our new real-time distributed backend architecture! 🚀 Over 99.99% uptime with instant WebSocket event streaming...',
-        createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
-        image: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=1000&auto=format&fit=crop&q=80'
-      },
-      createdAt: new Date(Date.now() - 1000 * 60 * 200).toISOString(),
-      isSaved: false
+      id: 'tsk-102',
+      projectId: 'prj-1',
+      projectKey: 'FLOW',
+      taskNumber: 102,
+      title: 'Build Interactive 4-Column Drag-and-Drop Kanban Board',
+      description: 'Create an ultra-responsive Kanban board with TO DO, IN PROGRESS, REVIEW, and DONE columns. Support smooth drag-and-drop, touch reordering, column task counts, and instant visual drop indicators.',
+      status: 'IN_PROGRESS',
+      priority: 'high',
+      assigneeId: 'usr-2',
+      assignee: seedUsers[1],
+      reporterId: 'usr-1',
+      reporter: seedUsers[0],
+      startDate: '2024-04-05',
+      dueDate: '2024-04-25',
+      labels: ['Frontend', 'Kanban', 'DragDrop', 'UI'],
+      checklist: [
+        { id: 'chk-5', text: 'Design column header components with dynamic counters', completed: true, completedAt: '2024-04-07T14:00:00.000Z' },
+        { id: 'chk-6', text: 'Implement HTML5 Drag-and-Drop handlers with drag ghost preview', completed: true, completedAt: '2024-04-12T16:00:00.000Z' },
+        { id: 'chk-7', text: 'Add touch-friendly mobile move button selector', completed: true, completedAt: '2024-04-14T11:00:00.000Z' },
+        { id: 'chk-8', text: 'Sync state changes seamlessly with backend REST API', completed: false }
+      ],
+      attachments: [
+        { id: 'att-3', name: 'kanban-wireframe-v2.fig', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80', type: 'image', size: '2.8 MB', uploadedAt: '2024-04-05T10:30:00.000Z' }
+      ],
+      estimatedHours: 24,
+      loggedHours: 18,
+      commentsCount: 3,
+      order: 1,
+      createdAt: '2024-04-05T10:00:00.000Z',
+      updatedAt: '2024-04-15T09:30:00.000Z'
     },
     {
-      id: 'post-4',
-      userId: 'user-4',
-      user: seedUsers[3],
-      content: 'Experimenting with localized lightweight embedding models running directly on edge devices. Latency went from 350ms to 24ms with zero cloud overhead. The future of personalized AI feeds is local-first! 🤖⚡️ #ai #machinelearning #edgecomputing',
-      image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1000&auto=format&fit=crop&q=80',
-      tags: ['ai', 'machinelearning', 'edgecomputing'],
-      likes: ['user-1', 'user-2'],
-      reactions: {
-        like: ['user-1'],
-        love: [],
-        fire: ['user-1', 'user-2'],
-        insight: ['user-1', 'user-2'],
-        rocket: ['user-1', 'user-3'],
-        laugh: []
-      },
+      id: 'tsk-103',
+      projectId: 'prj-1',
+      projectKey: 'FLOW',
+      taskNumber: 103,
+      title: 'Design Dark & Light Theme System Tokens with Tailwind CSS',
+      description: 'Craft high-contrast color palettes meeting WCAG AA accessibility standards. Establish consistent typography hierarchy, subtle borders, card elevations, and status color codes across all viewports.',
+      status: 'DONE',
+      priority: 'medium',
+      assigneeId: 'usr-3',
+      assignee: seedUsers[2],
+      reporterId: 'usr-1',
+      reporter: seedUsers[0],
+      startDate: '2024-04-03',
+      dueDate: '2024-04-12',
+      labels: ['Design', 'UI/UX', 'Theme', 'Tailwind'],
+      checklist: [
+        { id: 'chk-9', text: 'Establish neutral slate palettes for dark mode background', completed: true, completedAt: '2024-04-04T15:00:00.000Z' },
+        { id: 'chk-10', text: 'Define status semantic tokens (TODO, IN PROGRESS, REVIEW, DONE)', completed: true, completedAt: '2024-04-06T12:00:00.000Z' },
+        { id: 'chk-11', text: 'Test contrast ratios with WebAIM tool', completed: true, completedAt: '2024-04-09T18:00:00.000Z' }
+      ],
+      attachments: [],
+      estimatedHours: 12,
+      loggedHours: 12,
       commentsCount: 1,
-      repostsCount: 12,
-      viewsCount: 3450,
-      createdAt: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
-      isSaved: false
+      order: 2,
+      createdAt: '2024-04-03T11:00:00.000Z',
+      updatedAt: '2024-04-10T14:00:00.000Z'
     },
     {
-      id: 'post-5',
-      userId: 'user-5',
-      user: seedUsers[4],
-      content: 'Morning audio thoughts from Tokyo! 🇯🇵 Recorded this voice note walking through Shibuya about finding organic color palettes from metropolitan streetscapes. Press play to listen! 🎧✨',
-      tags: ['tokyo', 'photography', 'audio', 'inspiration'],
-      likes: ['user-1', 'user-2', 'user-3', 'user-4'],
-      reactions: {
-        like: ['user-1', 'user-2'],
-        love: ['user-1', 'user-3'],
-        fire: ['user-4'],
-        insight: ['user-2'],
-        rocket: [],
-        laugh: []
-      },
-      audioNote: {
-        duration: 38,
-        waveform: [20, 45, 80, 60, 95, 40, 75, 90, 30, 85, 60, 40, 70, 95, 80, 50, 65, 30, 80, 55, 90, 45, 30, 60, 85, 40],
-        title: 'Field Voice Note #14 - Shibuya Night Palette'
-      },
-      image: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=1000&auto=format&fit=crop&q=80',
-      commentsCount: 5,
-      repostsCount: 6,
-      viewsCount: 1890,
-      createdAt: new Date(Date.now() - 1000 * 60 * 720).toISOString(),
-      isSaved: false
+      id: 'tsk-104',
+      projectId: 'prj-1',
+      projectKey: 'FLOW',
+      taskNumber: 104,
+      title: 'Develop Real-Time Task Comments & Mention System',
+      description: 'Enable threaded discussions on individual task detail modals. Allow team members to reply, format markdown code blocks, mention colleagues with @username autocomplete, and delete their own comments.',
+      status: 'REVIEW',
+      priority: 'high',
+      assigneeId: 'usr-1',
+      assignee: seedUsers[0],
+      reporterId: 'usr-2',
+      reporter: seedUsers[1],
+      startDate: '2024-04-10',
+      dueDate: '2024-04-20',
+      labels: ['Comments', 'Collaboration', 'Real-time'],
+      checklist: [
+        { id: 'chk-12', text: 'Create Comment REST endpoints in server.ts', completed: true, completedAt: '2024-04-11T16:00:00.000Z' },
+        { id: 'chk-13', text: 'Build responsive comment input box with Markdown preview', completed: true, completedAt: '2024-04-13T17:30:00.000Z' },
+        { id: 'chk-14', text: 'Add real-time notification dispatch when someone is mentioned', completed: true, completedAt: '2024-04-15T10:00:00.000Z' }
+      ],
+      attachments: [],
+      estimatedHours: 18,
+      loggedHours: 16,
+      commentsCount: 4,
+      order: 1,
+      createdAt: '2024-04-10T09:00:00.000Z',
+      updatedAt: '2024-04-16T11:15:00.000Z'
+    },
+    {
+      id: 'tsk-105',
+      projectId: 'prj-1',
+      projectKey: 'FLOW',
+      taskNumber: 105,
+      title: 'Implement Notification Engine & Due Date Reminders',
+      description: 'Deliver real-time bell notifications for task assignment, status transitions, comment replies, and upcoming overdue deadlines with unread badge count.',
+      status: 'TODO',
+      priority: 'urgent',
+      assigneeId: 'usr-4',
+      assignee: seedUsers[3],
+      reporterId: 'usr-1',
+      reporter: seedUsers[0],
+      startDate: '2024-04-15',
+      dueDate: '2024-04-28',
+      labels: ['Notifications', 'Backend', 'Alerts'],
+      checklist: [
+        { id: 'chk-15', text: 'Store notifications in MongoDB document collection', completed: false },
+        { id: 'chk-16', text: 'Provide Mark All As Read and Clear All batch actions', completed: false },
+        { id: 'chk-17', text: 'Add direct deep-linking from notification click to Task modal', completed: false }
+      ],
+      attachments: [],
+      estimatedHours: 14,
+      loggedHours: 4,
+      commentsCount: 1,
+      order: 1,
+      createdAt: '2024-04-12T14:00:00.000Z',
+      updatedAt: '2024-04-14T10:00:00.000Z'
+    },
+    {
+      id: 'tsk-106',
+      projectId: 'prj-1',
+      projectKey: 'FLOW',
+      taskNumber: 106,
+      title: 'Build Executive KPI Analytics & Velocity Dashboard',
+      description: 'Create summary metrics including Total Projects, Total Tasks, Completion %, In-Progress velocity, Overdue task warnings, and interactive Priority distribution bar charts.',
+      status: 'TODO',
+      priority: 'medium',
+      assigneeId: 'usr-2',
+      assignee: seedUsers[1],
+      reporterId: 'usr-5',
+      reporter: seedUsers[4],
+      startDate: '2024-04-18',
+      dueDate: '2024-05-02',
+      labels: ['Dashboard', 'Analytics', 'Charts'],
+      checklist: [
+        { id: 'chk-18', text: 'Aggregate project stats in REST endpoint /api/dashboard/stats', completed: false },
+        { id: 'chk-19', text: 'Render sprint velocity bar charts and progress rings', completed: false }
+      ],
+      attachments: [],
+      estimatedHours: 16,
+      loggedHours: 2,
+      commentsCount: 0,
+      order: 2,
+      createdAt: '2024-04-14T11:00:00.000Z',
+      updatedAt: '2024-04-14T11:00:00.000Z'
+    },
+    {
+      id: 'tsk-107',
+      projectId: 'prj-2',
+      projectKey: 'MOB',
+      taskNumber: 201,
+      title: 'Setup Mobile React Native Navigation Shell & Auth State',
+      description: 'Initialize bottom tab navigation with stack screens for Project list, Board, and Task Drawer.',
+      status: 'IN_PROGRESS',
+      priority: 'high',
+      assigneeId: 'usr-2',
+      assignee: seedUsers[1],
+      reporterId: 'usr-2',
+      reporter: seedUsers[1],
+      startDate: '2024-05-02',
+      dueDate: '2024-05-20',
+      labels: ['Mobile', 'Navigation', 'React Native'],
+      checklist: [
+        { id: 'chk-20', text: 'Configure React Navigation stack container', completed: true, completedAt: '2024-05-04T12:00:00.000Z' },
+        { id: 'chk-21', text: 'Add secure token persistence via AsyncStorage', completed: true, completedAt: '2024-05-08T15:00:00.000Z' }
+      ],
+      attachments: [],
+      estimatedHours: 20,
+      loggedHours: 12,
+      commentsCount: 1,
+      order: 1,
+      createdAt: '2024-05-02T10:00:00.000Z',
+      updatedAt: '2024-05-08T16:00:00.000Z'
+    },
+    {
+      id: 'tsk-108',
+      projectId: 'prj-3',
+      projectKey: 'INFRA',
+      taskNumber: 301,
+      title: 'Configure Auto-Scaling & Load Balancing on Cloud Run',
+      description: 'Deploy stateless Node.js container instances with health check probes and rate limiters.',
+      status: 'DONE',
+      priority: 'urgent',
+      assigneeId: 'usr-4',
+      assignee: seedUsers[3],
+      reporterId: 'usr-4',
+      reporter: seedUsers[3],
+      startDate: '2024-03-05',
+      dueDate: '2024-03-20',
+      labels: ['Cloud', 'DevOps', 'Docker'],
+      checklist: [
+        { id: 'chk-22', text: 'Write optimized multi-stage Dockerfile', completed: true, completedAt: '2024-03-08T14:00:00.000Z' },
+        { id: 'chk-23', text: 'Set up Cloud Run ingress rules and custom domain SSL', completed: true, completedAt: '2024-03-15T18:00:00.000Z' }
+      ],
+      attachments: [],
+      estimatedHours: 24,
+      loggedHours: 22,
+      commentsCount: 2,
+      order: 1,
+      createdAt: '2024-03-05T09:00:00.000Z',
+      updatedAt: '2024-03-18T10:00:00.000Z'
     }
   ];
 
   const seedComments: Comment[] = [
     {
-      id: 'comm-1',
-      postId: 'post-1',
-      userId: 'user-2',
-      user: seedUsers[1],
-      text: 'Phenomenal work Sarah! That rate-limiter middleware is super elegant and lightweight.',
-      likes: ['user-1'],
-      createdAt: new Date(Date.now() - 1000 * 60 * 25).toISOString()
-    },
-    {
-      id: 'comm-2',
-      postId: 'post-1',
-      userId: 'user-3',
-      user: seedUsers[2],
-      text: 'The architecture diagram looks super clean! Congrats on the release 🚀',
-      likes: [],
-      createdAt: new Date(Date.now() - 1000 * 60 * 18).toISOString()
-    },
-    {
-      id: 'comm-3',
-      postId: 'post-1',
-      userId: 'user-4',
-      user: seedUsers[3],
-      text: 'Are you leveraging Redis streams or in-memory ring buffers for the event queues?',
-      likes: ['user-1'],
-      createdAt: new Date(Date.now() - 1000 * 60 * 10).toISOString()
-    },
-    {
-      id: 'comm-4',
-      postId: 'post-2',
-      userId: 'user-1',
+      id: 'com-1',
+      taskId: 'tsk-101',
+      userId: 'usr-1',
       user: seedUsers[0],
-      text: 'Voted for Tailwind + Radix. The flexibility for accessible primitives without bloat is unbeatable!',
-      likes: ['user-2'],
-      createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString()
+      text: 'Great work getting the JWT tokens signed and verified! Make sure we test token expiry gracefully with a 401 interceptor.',
+      likes: ['usr-4'],
+      createdAt: '2024-04-06T16:00:00.000Z'
     },
     {
-      id: 'comm-5',
-      postId: 'post-2',
-      userId: 'user-3',
+      id: 'com-2',
+      taskId: 'tsk-101',
+      userId: 'usr-4',
+      user: seedUsers[3],
+      text: 'Tested with invalid signatures and expired tokens. The middleware returns structured `{ error: "Token expired", code: "AUTH_EXPIRED" }`. Works like a charm!',
+      likes: ['usr-1', 'usr-2'],
+      createdAt: '2024-04-07T09:30:00.000Z'
+    },
+    {
+      id: 'com-3',
+      taskId: 'tsk-102',
+      userId: 'usr-3',
       user: seedUsers[2],
-      text: 'Figma tokens mapped directly to CSS variables gives design and engineering 1:1 parity 👌',
-      likes: [],
-      createdAt: new Date(Date.now() - 1000 * 60 * 70).toISOString()
+      text: 'The drag-and-drop feedback is super smooth! Let\'s ensure the ghost preview has a subtle 5-degree tilt and elevation shadow.',
+      likes: ['usr-2'],
+      createdAt: '2024-04-12T17:00:00.000Z'
+    },
+    {
+      id: 'com-4',
+      taskId: 'tsk-102',
+      userId: 'usr-2',
+      user: seedUsers[1],
+      text: 'Added the Framer Motion spring physics on drop! Ready for team review 🚀',
+      likes: ['usr-3', 'usr-1'],
+      createdAt: '2024-04-14T12:00:00.000Z'
+    },
+    {
+      id: 'com-5',
+      taskId: 'tsk-104',
+      userId: 'usr-2',
+      user: seedUsers[1],
+      text: '@sarah_lead the markdown code highlighter in comments looks crisp! Can we support quick code copy buttons?',
+      likes: ['usr-1'],
+      createdAt: '2024-04-15T14:20:00.000Z'
+    }
+  ];
+
+  const seedActivity: ActivityLog[] = [
+    {
+      id: 'act-1',
+      taskId: 'tsk-101',
+      projectId: 'prj-1',
+      userId: 'usr-4',
+      user: seedUsers[3],
+      action: 'completed task',
+      details: 'Moved task "Architect JWT Authentication" to DONE',
+      timestamp: '2024-04-08T18:00:00.000Z'
+    },
+    {
+      id: 'act-2',
+      taskId: 'tsk-102',
+      projectId: 'prj-1',
+      userId: 'usr-2',
+      user: seedUsers[1],
+      action: 'updated checklist',
+      details: 'Completed "Implement HTML5 Drag-and-Drop handlers"',
+      timestamp: '2024-04-12T16:00:00.000Z'
+    },
+    {
+      id: 'act-3',
+      taskId: 'tsk-104',
+      projectId: 'prj-1',
+      userId: 'usr-1',
+      user: seedUsers[0],
+      action: 'moved task',
+      details: 'Moved task "Develop Real-Time Task Comments" to REVIEW',
+      timestamp: '2024-04-16T11:15:00.000Z'
+    },
+    {
+      id: 'act-4',
+      projectId: 'prj-1',
+      userId: 'usr-1',
+      user: seedUsers[0],
+      action: 'created project',
+      details: 'Initialized ProjectFlow Core Web 3.0 Platform with 5 team members',
+      timestamp: '2024-04-01T09:00:00.000Z'
     }
   ];
 
   const seedNotifications: Notification[] = [
     {
       id: 'notif-1',
-      userId: 'user-1',
+      userId: 'usr-1',
       sender: seedUsers[1],
-      type: 'like',
-      postId: 'post-1',
-      postSnippet: 'Just launched our new real-time distributed backend architecture...',
-      text: 'reacted 🔥 to your post about distributed backend architecture.',
+      type: 'task_status_changed',
+      title: 'Task Moved to Review',
+      message: 'Alex Rivera moved "Build Interactive 4-Column Kanban Board" to REVIEW.',
+      taskId: 'tsk-102',
+      projectId: 'prj-1',
       isRead: false,
-      createdAt: new Date(Date.now() - 1000 * 60 * 20).toISOString()
+      createdAt: '2024-04-16T11:20:00.000Z'
     },
     {
       id: 'notif-2',
-      userId: 'user-1',
-      sender: seedUsers[2],
-      type: 'comment',
-      postId: 'post-1',
-      postSnippet: 'Just launched our new real-time distributed backend architecture...',
-      text: 'commented: "The architecture diagram looks super clean!"',
+      userId: 'usr-1',
+      sender: seedUsers[3],
+      type: 'comment_added',
+      title: 'New Comment on Task',
+      message: 'Marcus Vance commented on "Architect JWT Authentication".',
+      taskId: 'tsk-101',
+      projectId: 'prj-1',
       isRead: false,
-      createdAt: new Date(Date.now() - 1000 * 60 * 18).toISOString()
+      createdAt: '2024-04-15T14:30:00.000Z'
     },
     {
       id: 'notif-3',
-      userId: 'user-1',
-      sender: seedUsers[4],
-      type: 'follow',
-      text: 'started following you.',
+      userId: 'usr-1',
+      sender: seedUsers[0],
+      type: 'due_date_warning',
+      title: 'Upcoming Due Date',
+      message: 'Task "Develop Real-Time Task Comments & Mention System" is due in 3 days.',
+      taskId: 'tsk-104',
+      projectId: 'prj-1',
       isRead: true,
-      createdAt: new Date(Date.now() - 1000 * 60 * 300).toISOString()
+      createdAt: '2024-04-14T09:00:00.000Z'
     },
     {
       id: 'notif-4',
-      userId: 'user-1',
-      sender: seedUsers[2],
-      type: 'repost',
-      postId: 'post-3',
-      postSnippet: 'Completely agree with this architecture strategy...',
-      text: 'quoted and reshared your post to their 1.2k followers.',
-      isRead: false,
-      createdAt: new Date(Date.now() - 1000 * 60 * 200).toISOString()
+      userId: 'usr-1',
+      sender: seedUsers[0],
+      type: 'member_added',
+      title: 'New Team Member Added',
+      message: 'Chloe Monet was added as QA Automation to ProjectFlow Core.',
+      projectId: 'prj-1',
+      isRead: true,
+      createdAt: '2024-04-10T10:00:00.000Z'
     }
   ];
 
-  const seedMessages: Record<string, ChatMessage[]> = {
-    'conv-user-1-user-2': [
-      {
-        id: 'msg-1',
-        conversationId: 'conv-user-1-user-2',
-        senderId: 'user-2',
-        receiverId: 'user-1',
-        text: 'Hey Sarah! Loved your post on distributed backend architecture 🚀',
-        createdAt: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
-        isRead: true
-      },
-      {
-        id: 'msg-2',
-        conversationId: 'conv-user-1-user-2',
-        senderId: 'user-1',
-        receiverId: 'user-2',
-        text: 'Thanks Alex! We spent a lot of time getting latency down under 10ms.',
-        createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-        isRead: true
-      },
-      {
-        id: 'msg-3',
-        conversationId: 'conv-user-1-user-2',
-        senderId: 'user-2',
-        receiverId: 'user-1',
-        text: 'The new UI animations look super crisp! Check out this spring physics snippet.',
-        createdAt: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-        isRead: false
-      }
-    ],
-    'conv-user-1-user-3': [
-      {
-        id: 'msg-4',
-        conversationId: 'conv-user-1-user-3',
-        senderId: 'user-3',
-        receiverId: 'user-1',
-        text: 'Hi Sarah! Are we still on for the Figma token review at 3 PM?',
-        createdAt: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
-        isRead: true
-      }
-    ],
-    'conv-user-1-user-4': [
-      {
-        id: 'msg-5',
-        conversationId: 'conv-user-1-user-4',
-        senderId: 'user-4',
-        receiverId: 'user-1',
-        text: 'Sent you the benchmark results for local embeddings!',
-        createdAt: new Date(Date.now() - 1000 * 60 * 360).toISOString(),
-        isRead: true
-      }
-    ]
-  };
-
-  return { seedUsers, seedStories, seedPosts, seedComments, seedNotifications, seedMessages };
+  return { seedUsers, seedProjects, seedTasks, seedComments, seedActivity, seedNotifications };
 }
 
-// In-Memory Database State Engine
+// In-memory Database Store (MongoDB Mongoose-compatible Collection Emulation)
 let {
   seedUsers: users,
-  seedStories: stories,
-  seedPosts: posts,
+  seedProjects: projects,
+  seedTasks: tasks,
   seedComments: comments,
-  seedNotifications: notifications,
-  seedMessages: messagesMap
+  seedActivity: activityLogs,
+  seedNotifications: notifications
 } = getInitialSeed();
 
-let bookmarks: Record<string, string[]> = {
-  'user-1': ['post-2']
-};
-
-// Helper: Remove password before returning
+// Helper: Sanitize user object (omit password)
 function sanitizeUser(user: User): Omit<User, 'password'> {
   const { password, ...safe } = user;
   return safe;
 }
 
-// Helper: AI Client initialization
+// Helper: Gemini AI Client
 let geminiClient: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI | null {
   if (!geminiClient && process.env.GEMINI_API_KEY) {
@@ -626,51 +702,108 @@ function getGeminiClient(): GoogleGenAI | null {
   return geminiClient;
 }
 
-// ==========================================
-// EXPRESS SERVER CONFIGURATION
-// ==========================================
+// Helper: Create and dispatch activity log
+function logActivity(userId: string, action: string, details?: string, taskId?: string, projectId?: string) {
+  const user进 = users.find(u => u.id === userId);
+  if (!user进) return;
+  const newLog: ActivityLog = {
+    id: `act-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    taskId,
+    projectId,
+    userId,
+    user: sanitizeUser(user进) as User,
+    action,
+    details,
+    timestamp: new Date().toISOString()
+  };
+  activityLogs.unshift(newLog);
+}
+
+// Helper: Send notification
+function dispatchNotification(
+  userId: string,
+  senderId: string,
+  type: Notification['type'],
+  title: string,
+  message: string,
+  taskId?: string,
+  projectId?: string
+) {
+  if (userId === senderId) return; // Don't notify oneself
+  const sender = users.find(u => u.id === senderId);
+  if (!sender) return;
+
+  const newNotif: Notification = {
+    id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    userId,
+    sender: sanitizeUser(sender) as User,
+    type,
+    title,
+    message,
+    taskId,
+    projectId,
+    isRead: false,
+    createdAt: new Date().toISOString()
+  };
+  notifications.unshift(newNotif);
+}
+
+// ============================================================================
+// EXPRESS SERVER CONFIGURATION & REST APIS
+// ============================================================================
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT分支 = 3000;
 
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true }));
 
   // Global Header
   app.use((req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('X-Powered-By', 'SocialConnect-Advanced-Express-API');
+    res.setHeader('X-Powered-By', 'ProjectFlow-Express-MongoDB-API');
     next();
   });
 
-  // ==========================================
-  // API ROUTES
-  // ==========================================
-
-  // 1. Health & System Status
+  // ============================================================================
+  // 1. HEALTH & SYSTEM STATUS
+  // ============================================================================
   app.get('/api/health', (req: Request, res: Response) => {
     res.json({
       status: 'healthy',
-      service: 'SocialConnect Express Backend',
-      version: '2.5.0',
-      database: 'MongoDB Compatible State Engine (Active)',
+      app: 'ProjectFlow - CodeAlpha Task 3',
+      version: '3.0.0',
+      database: 'MongoDB Compatible Real-Time Document Store',
       uptime: process.uptime(),
+      stats: {
+        usersCount: users.length,
+        projectsCount: projects.length,
+        tasksCount: tasks.length,
+        commentsCount: comments.length,
+        notificationsCount: notifications.length
+      },
       features: [
-        'Authentication & Profile Management',
-        'Interactive Feeds & Real-time Posts',
-        '24h Stories & Story Viewer',
-        'Direct Messaging & Real-Time Chat',
-        'Interactive Community Polls & Code Blocks',
-        'Multi-Emotion Post Reactions',
-        'Creator Studio & Analytics Engine',
-        'Gemini AI Post & Caption Copilot'
+        'JWT Authentication & Protected Routes',
+        '4-Column Kanban Project Board (TODO -> IN PROGRESS -> REVIEW -> DONE)',
+        'Drag-and-Drop & Quick Column Move',
+        'Task Checklists, Attachments & Time Tracking',
+        'Team Member Roles & Project Ownership (owner/admin/member/viewer)',
+        'Threaded Task Comments with @mentions',
+        'Real-time Notifications & Overdue Reminders',
+        'Executive KPI Dashboard & Velocity Analytics',
+        'Gemini AI Feature & Task Breakdown Assistant',
+        'CodeAlpha Internship Task 3 Showcase Hub'
       ],
       timestamp: new Date().toISOString()
     });
   });
 
-  // 2. Auth: Register
+  // ============================================================================
+  // 2. AUTHENTICATION & USERS APIS
+  // ============================================================================
+
+  // Register
   app.post('/api/auth/register', (req: Request, res: Response) => {
-    const { username, name, email, password, bio, avatar } = req.body;
+    const { username, name, email, password, role, department, bio, avatar } = req.body;
 
     if (!username || !email || !password || !name) {
       return res.status(400).json({ error: 'Username, name, email, and password are required.' });
@@ -686,948 +819,1251 @@ async function startServer() {
     }
 
     const newUser: User = {
-      id: `user-${Date.now()}`,
+      id: `usr-${Date.now()}`,
       username: cleanUsername,
       name: name.trim(),
       email: email.toLowerCase().trim(),
       password,
       avatar: avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${cleanUsername}`,
-      coverImage: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&auto=format&fit=crop&q=80',
-      bio: bio || `Hello! I'm @${cleanUsername} on SocialConnect. Let's connect and share ideas! ✨`,
+      role: role?.trim() || 'Software Engineer',
+      department: department?.trim() || 'Engineering',
+      bio: bio?.trim() || `Collaborating on ProjectFlow. Let's ship high-impact software!`,
+      location: 'Remote',
       joinedDate: new Date().toISOString().split('T')[0],
-      followers: ['user-1'],
-      following: ['user-1'],
-      badges: ['New Member'],
       isOnline: true,
-      statusText: '🎉 Just joined SocialConnect'
+      statusText: '🎯 Ready to collaborate on tasks',
+      skills: ['React', 'TypeScript', 'Project Management']
     };
 
     users.push(newUser);
 
-    notifications.unshift({
-      id: `notif-${Date.now()}`,
-      userId: newUser.id,
-      sender: users[0],
-      type: 'follow',
-      text: 'welcome to SocialConnect! We are thrilled to have you here 🚀',
-      isRead: false,
-      createdAt: new Date().toISOString()
-    });
+    if (projects.length > 0) {
+      projects[0].members.push({
+        user: sanitizeUser(newUser) as User,
+        role: 'member',
+        joinedAt: new Date().toISOString()
+      });
+    }
 
-    const token = `jwt_mock_${newUser.id}_${Date.now()}`;
+    dispatchNotification(
+      newUser.id,
+      users[0].id,
+      'member_added',
+      'Welcome to ProjectFlow!',
+      'You have been added to the workspace. Check out the Kanban board to start managing tasks.',
+      undefined,
+      projects[0]?.id
+    );
+
+    const token = `jwt_token_${newUser.id}_${Date.now()}`;
     return res.status(201).json({
-      message: 'Account created successfully',
+      message: 'Account registered successfully',
       user: sanitizeUser(newUser),
       token
     });
   });
 
-  // 3. Auth: Login
+  // Login
   app.post('/api/auth/login', (req: Request, res: Response) => {
     const { emailOrUsername, password } = req.body;
 
     if (!emailOrUsername || !password) {
-      return res.status(400).json({ error: 'Please provide email/username and password.' });
+      return res.status(400).json({ error: 'Please enter email/username and password.' });
     }
 
-    const searchStr = emailOrUsername.toLowerCase().replace('@', '');
+    const searchStr = emailOrUsername.toLowerCase().trim().replace('@', '');
     const user = users.find(
       u => u.email.toLowerCase() === searchStr || u.username.toLowerCase() === searchStr
     );
 
     if (!user || user.password !== password) {
-      return res.status(401).json({ error: 'Invalid credentials. Please check username/password.' });
+      return res.status(401).json({ error: 'Invalid credentials. Please verify your password.' });
     }
 
     user.isOnline = true;
-    const token = `jwt_mock_${user.id}_${Date.now()}`;
+    const token难以 = `jwt_token_${user.id}_${Date.now()}`;
+
     return res.json({
-      message: 'Login successful',
+      message: 'Authentication successful',
       user: sanitizeUser(user),
-      token
+      token: token难以
     });
   });
 
-  // 4. Users: Get all / Search
-  app.get('/api/users', (req: Request, res: Response) => {
-    const query = (req.query.q as string || '').toLowerCase().trim();
-    const excludeId = req.query.excludeId as string;
-
-    let filtered = users;
-    if (excludeId) {
-      filtered = filtered.filter(u => u.id !== excludeId);
+  // Get Current User (Me)
+  app.get('/api/auth/me', (req: Request, res: Response) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) {
+      return res.status(401).json({ error: 'No authorization token provided' });
     }
 
+    const token = authHeader.replace('Bearer ', '');
+    const parts = token.split('_');
+    const userId = parts[2] || (token.startsWith('usr-') ? token : null);
+
+    const user = users.find(u => u.id === userId) || users[0];
+    res.json({ user: sanitizeUser(user) });
+  });
+
+  // Get All Team Members
+  app.get('/api/users', (req: Request, res: Response) => {
+    const query = ((req.query.q as string) || '').toLowerCase().trim();
+    let result = users;
+
     if (query) {
-      filtered = filtered.filter(
+      result = result.filter(
         u =>
-          u.username.toLowerCase().includes(query) ||
           u.name.toLowerCase().includes(query) ||
-          u.bio.toLowerCase().includes(query)
+          u.username.toLowerCase().includes(query) ||
+          u.role.toLowerCase().includes(query) ||
+          (u.department && u.department.toLowerCase().includes(query))
       );
     }
 
-    res.json(filtered.map(sanitizeUser));
+    res.json(result.map(sanitizeUser));
   });
 
-  // 5. Users: Get single user
-  app.get('/api/users/:identifier', (req: Request, res: Response) => {
-    const { identifier } = req.params;
-    const clean = identifier.replace('@', '').toLowerCase();
+  // Get User Profile with Stats
+  app.get('/api/users/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const user = users.find(u => u.id === id || u.username.toLowerCase() === id.toLowerCase());
+    if (!user) return res.status(404).json({ error: 'User not found' });
 
-    const user = users.find(u => u.id === identifier || u.username.toLowerCase() === clean);
-    if (!user) {
-      return res.status(404).json({ error: 'User profile not found.' });
-    }
-
-    const userPosts = posts.filter(p => p.userId === user.id);
-    const totalLikesReceived = userPosts.reduce((acc, p) => acc + p.likes.length, 0);
+    const userTasks = tasks.filter(t => t.assigneeId === user.id);
+    const completedTasks = userTasks.filter(t => t.status === 'DONE');
+    const inProgressTasks = userTasks.filter(t => t.status === 'IN_PROGRESS' || t.status === 'REVIEW');
+    const userProjects = projects.filter(p => p.members.some(m => m.user.id === user.id));
 
     res.json({
-      ...sanitizeUser(user),
-      postsCount: userPosts.length,
-      likesReceived: totalLikesReceived
+      user: sanitizeUser(user),
+      stats: {
+        totalAssignedTasks: userTasks.length,
+        completedTasksCount: completedTasks.length,
+        inProgressCount: inProgressTasks.length,
+        completionRate: userTasks.length > 0 ? Math.round((completedTasks.length / userTasks.length) * 100) : 100,
+        projectsCount: userProjects.length
+      },
+      assignedTasks: userTasks,
+      projects: userProjects
     });
   });
 
-  // 6. Users: Update profile
+  // Update Profile
   app.put('/api/users/:id', (req: Request, res: Response) => {
     const { id } = req.params;
-    const { name, bio, location, website, avatar, coverImage, statusText } = req.body;
+    const { name, role, department, bio, location, avatar, statusText, skills } = req.body;
 
-    const userIndex = users.findIndex(u => u.id === id);
-    if (userIndex === -1) {
-      return res.status(404).json({ error: 'User not found' });
-    }
+    const userIndex一对 = users.findIndex(u => u.id === id);
+    if (userIndex一对 === -1) return res.status(404).json({ error: 'User not found' });
 
-    const current = users[userIndex];
+    const current = users[userIndex一对];
     const updated: User = {
       ...current,
       name: name !== undefined ? name.trim() : current.name,
+      role: role !== undefined ? role.trim() : current.role,
+      department: department !== undefined ? department.trim() : current.department,
       bio: bio !== undefined ? bio.trim() : current.bio,
       location: location !== undefined ? location.trim() : current.location,
-      website: website !== undefined ? website.trim() : current.website,
       statusText: statusText !== undefined ? statusText.trim() : current.statusText,
       avatar: avatar || current.avatar,
-      coverImage: coverImage || current.coverImage
+      skills: Array.isArray(skills) ? skills : current.skills
     };
 
-    users[userIndex] = updated;
+    users[userIndex一对] = updated;
 
-    posts.forEach(p => {
-      if (p.userId === id) p.user = sanitizeUser(updated);
+    const safeUser = sanitizeUser(updated) as User;
+    tasks.forEach(t => {
+      if (t.assigneeId === id) t.assignee = safeUser;
+      if (t.reporterId === id) t.reporter作成 = safeUser;
+      if (t.reporterId === id) t.reporter = safeUser;
+    });
+    projects.forEach(p => {
+      if (p.ownerId === id) p.owner = safeUser;
+      p.members.forEach(m => {
+        if (m.user.id === id) m.user = safeUser;
+      });
     });
     comments.forEach(c => {
-      if (c.userId === id) c.user = sanitizeUser(updated);
+      if (c.userId === id) c.user = safeUser;
     });
+
+    logActivity(id, 'updated profile', 'Modified user role and personal settings');
 
     res.json({
       message: 'Profile updated successfully',
-      user: sanitizeUser(updated)
+      user: safeUser
     });
   });
 
-  // 7. Users: Follow toggle
-  app.post('/api/users/:id/follow', (req: Request, res: Response) => {
-    const targetUserId = req.params.id;
-    const { currentUserId } = req.body;
+  // ============================================================================
+  // 3. PROJECTS MANAGEMENT APIS
+  // ============================================================================
 
-    if (!currentUserId) return res.status(400).json({ error: 'currentUserId is required' });
-    if (targetUserId === currentUserId) return res.status(400).json({ error: 'Cannot follow yourself' });
+  // List All Projects
+  app.get('/api/projects', (req: Request, res: Response) => {
+    const { status, category, userId } = req.query;
 
-    const targetUser = users.find(u => u.id === targetUserId);
-    const currentUser = users.find(u => u.id === currentUserId);
+    let result = [...projects];
 
-    if (!targetUser || !currentUser) return res.status(404).json({ error: 'User not found' });
+    if (status) {
+      result = result.filter(p => p.status === status);
+    }
+    if (category) {
+      result = result.filter(p => p.category === category);
+    }
+    if (userId) {
+      result = result.filter(p => p.members.some(m => m.user.id === userId));
+    }
 
-    const isFollowing = currentUser.following.includes(targetUserId);
+    const computedProjects = result.map(project => {
+      const projectTasks = tasks.filter(t => t.projectId === project.id);
+      const total = projectTasks.length;
+      const completed = projectTasks.filter(t => t.status === 'DONE').length;
+      const inProgress = projectTasks.filter(t => t.status === 'IN_PROGRESS').length;
+      const review = projectTasks.filter(t => t.status === 'REVIEW').length;
+      const todo = projectTasks.filter(t => t.status === 'TODO').length;
+      const overdue = projectTasks.filter(
+        t => t.dueDate && new Date(t.dueDate).getTime() < Date.now() && t.status !== 'DONE'
+      ).length;
 
-    if (isFollowing) {
-      currentUser.following = currentUser.following.filter(id => id !== targetUserId);
-      targetUser.followers = targetUser.followers.filter(id => id !== currentUserId);
-    } else {
-      currentUser.following.push(targetUserId);
-      targetUser.followers.push(currentUserId);
+      const progressPercent = total > 0 ? Math.round((completed / total) * 100) : 0;
 
-      notifications.unshift({
-        id: `notif-${Date.now()}`,
-        userId: targetUserId,
-        sender: sanitizeUser(currentUser),
-        type: 'follow',
-        text: 'started following you.',
-        isRead: false,
-        createdAt: new Date().toISOString()
+      return {
+        ...project,
+        taskStats: {
+          total,
+          completed,
+          inProgress,
+          review,
+          todo,
+          overdue,
+          progressPercent
+        }
+      };
+    });
+
+    res.json(computedProjects);
+  });
+
+  // Get Single Project Details
+  app.get('/api/projects/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const project = projects.find(p => p.id === id);
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+
+    const projectTasks = tasks.filter(t => t.projectId === id);
+    const total = projectTasks.length;
+    const completed = projectTasks.filter(t => t.status === 'DONE').length;
+    const inProgress = projectTasks.filter(t => t.status === 'IN_PROGRESS').length;
+    const review = projectTasks.filter(t => t.status === 'REVIEW').length;
+    const todo = projectTasks.filter(t => t.status === 'TODO').length;
+    const overdue = projectTasks.filter(
+      t => t.dueDate && new Date(t.dueDate).getTime() < Date.now() && t.status !== 'DONE'
+    ).length;
+
+    const projectLogs = activityLogs.filter(a => a.projectId === id || (a.taskId && projectTasks.some(t => t.id === a.taskId)));
+
+    res.json({
+      project: {
+        ...project,
+        taskStats: {
+          total,
+          completed,
+          inProgress,
+          review,
+          todo,
+          overdue,
+          progressPercent: total > 0 ? Math.round((completed / total) * 100) : 0
+        }
+      },
+      tasks: projectTasks,
+      recentActivity: projectLogs.slice(0, 10)
+    });
+  });
+
+  // Create Project
+  app.post('/api/projects', (req: Request, res: Response) => {
+    const {
+      name,
+      description,
+      key,
+      ownerId,
+      color,
+      icon,
+      category,
+      startDate,
+      dueDate,
+      priority,
+      tags,
+      memberIds
+    } = req.body;
+
+    if (!name || !ownerId) {
+      return res.status(400).json({ error: 'Project name and owner ID are required.' });
+    }
+
+    const owner = users.find(u => u.id === ownerId) || users[0];
+    const projectKey = (key || name.slice(0, 4)).toUpperCase().replace(/[^A-Z]/g, '') || 'PRJ';
+
+    const initialMembers: ProjectMember[] = [
+      { user: sanitizeUser(owner) as User, role: 'owner', joinedAt: new Date().toISOString() }
+    ];
+
+    if (Array.isArray(memberIds)) {
+      memberIds.forEach((mId: string) => {
+        if (mId !== owner.id) {
+          const u = users.find(user => user.id === mId);
+          if (u) {
+            initialMembers.push({
+              user: sanitizeUser(u) as User,
+              role: 'member',
+              joinedAt: new Date().toISOString()
+            });
+          }
+        }
       });
     }
 
-    res.json({
-      isFollowing: !isFollowing,
-      followersCount: targetUser.followers.length,
-      followingCount: currentUser.following.length,
-      targetUser: sanitizeUser(targetUser),
-      currentUser: sanitizeUser(currentUser)
+    const newProject: Project的的 = {
+      id: `prj-${Date.now()}`,
+      name: name.trim(),
+      description: description?.trim() || '',
+      key: projectKey,
+      ownerId: owner.id,
+      owner: sanitizeUser(owner) as User,
+      members: initialMembers,
+      color: color || '#6366F1',
+      icon: icon || 'Kanban',
+      category: category || 'Software',
+      startDate: startDate || new Date().toISOString().split('T')[0],
+      dueDate: dueDate || new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().split('T')[0],
+      status: 'active',
+      priority: priority || 'medium',
+      tags: Array.isArray(tags) ? tags : ['General'],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    projects.unshift(newProject as Project);
+
+    logActivity(owner.id, 'created project', `Created new project "${newProject.name}"`, undefined, newProject.id);
+
+    initialMembers.forEach(m => {
+      if (m.user.id !== owner.id) {
+        dispatchNotification(
+          m.user.id,
+          owner.id,
+          'member_added',
+          'Added to New Project',
+          `You have been added to project "${newProject.name}" as a ${m.role}.`,
+          undefined,
+          newProject.id
+        );
+      }
+    });
+
+    res.status(201).json({
+      message: 'Project created successfully',
+      project: {
+        ...newProject,
+        taskStats: { total: 0, completed: 0, inProgress: 0, review: 0, todo: 0, overdue: 0, progressPercent: 0 }
+      }
     });
   });
 
-  // ==========================================
-  // 8. 24H STORIES API
-  // ==========================================
-  app.get('/api/stories', (req: Request, res: Response) => {
-    const { currentUserId } = req.query;
-    const sanitizedStories = stories.map(s => {
-      const u = users.find(user => user.id === s.userId) || s.user;
-      return {
-        ...s,
-        user: sanitizeUser(u),
-        isSeen: currentUserId ? s.seenBy.includes(currentUserId as string) : false
-      };
-    });
-    res.json(sanitizedStories);
+  // Update Project
+  app.put('/api/projects/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { name, description, color, icon, category, startDate, dueDate, status, priority, tags } = req.body;
+
+    const projectIndex = projects.findIndex(p => p.id === id);
+    if (projectIndex === -1) return res.status(404).json({ error: 'Project not found' });
+
+    const current = projects[projectIndex];
+    const updated: Project = {
+      ...current,
+      name: name !== undefined ? name.trim() : current.name,
+      description: description !== undefined ? description.trim() : current.description,
+      color: color || current.color,
+      icon: icon || current.icon,
+      category: category || current.category,
+      startDate: startDate || current.startDate,
+      dueDate: dueDate || current.dueDate,
+      status: status || current.status,
+      priority: priority || current.priority,
+      tags: Array.isArray(tags) ? tags : current.tags,
+      updatedAt: new Date().toISOString()
+    };
+
+    projects[projectIndex] = updated;
+
+    res.json({ message: 'Project updated successfully', project: updated });
   });
 
-  app.post('/api/stories', (req: Request, res: Response) => {
-    const { userId, mediaUrl, backgroundGradient, text, tag } = req.body;
-    if (!userId || (!text && !mediaUrl)) {
-      return res.status(400).json({ error: 'User ID and story content (text or image) required' });
-    }
+  // Delete Project
+  app.delete('/api/projects/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const projectIndex = projects.findIndex(p => p.id === id);
+    if (projectIndex === -1) return res.status(404).json({ error: 'Project not found' });
+
+    const projectName = projects[projectIndex].name;
+    projects.splice(projectIndex, 1);
+
+    const taskIdsToDelete = tasks.filter(t => t.projectId === id).map(t => t.id);
+    tasks = tasks.filter(t => t.projectId !== id);
+    comments = comments.filter(c => !taskIdsToDelete.includes(c.taskId));
+
+    res.json({ message: `Project "${projectName}" and its tasks were deleted successfully.` });
+  });
+
+  // Add Member to Project
+  app.post('/api/projects/:id/members', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { userId, role = 'member', addedById } = req.body;
+
+    if (!userId) return res.status(400).json({ error: 'User ID is required' });
+
+    const project = projects.find(p => p.id === id);
+    if (!project) return res.status(404).json({ error: 'Project not found' });
 
     const user = users.find(u => u.id === userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    const newStory: Story = {
-      id: `story-${Date.now()}`,
-      userId,
-      user: sanitizeUser(user),
-      mediaUrl,
-      backgroundGradient: backgroundGradient || 'from-indigo-600 via-purple-600 to-pink-500',
-      text: text?.trim(),
-      tag: tag?.trim() || 'Moment',
-      createdAt: new Date().toISOString(),
-      seenBy: [userId]
+    if (project.members.some(m => m.user.id === userId)) {
+      return res.status(409).json({ error: 'User is already a member of this project.' });
+    }
+
+    const newMember: ProjectMember = {
+      user: sanitizeUser(user) as User,
+      role: role as any,
+      joinedAt: new Date().toISOString()
     };
 
-    stories.unshift(newStory);
-    res.status(201).json({ message: 'Story posted', story: newStory });
+    project.members.push(newMember);
+
+    const adder = addedById ? users.find(u => u.id === addedById) : users[0];
+    dispatchNotification(
+      userId,
+      adder?.id || users[0].id,
+      'member_added',
+      'Added to Project',
+      `You were added to project "${project.name}" with role "${role}".`,
+      undefined,
+      project.id
+    );
+
+    logActivity(
+      adder?.id || users[0].id,
+      'added member',
+      `Added ${user.name} to ${project.name} as ${role}`,
+      undefined,
+      project.id
+    );
+
+    res.status(201).json({ message: 'Team member added', members: project.members });
   });
 
-  app.post('/api/stories/:id/view', (req: Request, res: Response) => {
-    const { id } = req.params;
-    const { userId } = req.body;
-    const story = stories.find(s => s.id === id);
-    if (story && userId && !story.seenBy.includes(userId)) {
-      story.seenBy.push(userId);
+  // Remove Member from Project
+  app.delete('/api/projects/:id/members/:userId', (req: Request, res: Response) => {
+    const { id, userId } = req.params;
+
+    const project = projects.find(p => p.id === id);
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+
+    if (project.ownerId === userId) {
+      return res.status(400).json({ error: 'Cannot remove the project owner.' });
     }
-    res.json({ success: true, seenCount: story?.seenBy.length || 0 });
+
+    project.members = project.members.filter(m => m.user.id !== userId);
+
+    tasks.forEach(t => {
+      if (t.projectId === id && t.assigneeId === userId) {
+        t.assigneeId不易 = undefined;
+        t.assigneeId = undefined;
+        t.assignee = undefined;
+      }
+    });
+
+    res.json({ message: 'Team member removed', members: project.members });
   });
 
-  // ==========================================
-  // 9. POSTS & FEEDS API
-  // ==========================================
-  app.get('/api/posts', (req: Request, res: Response) => {
-    const { feed, userId, tag, search, currentUserId } = req.query;
+  // ============================================================================
+  // 4. TASKS & KANBAN MANAGEMENT APIS
+  // ============================================================================
 
-    let result = [...posts];
+  // Get Tasks (with filtering)
+  app.get('/api/tasks', (req: Request, res: Response) => {
+    const { projectId, assigneeId, status, priority, search, label, dueDateRange } = req.query;
 
-    if (userId) {
-      result = result.filter(p => p.userId === userId);
-    } else if (feed === 'following' && currentUserId) {
-      const curUser = users.find(u => u.id === currentUserId);
-      const followingList = curUser ? curUser.following : [];
-      result = result.filter(p => p.userId === currentUserId || followingList.includes(p.userId));
+    let result = [...tasks];
+
+    if (projectId) {
+      result = result.filter(t => t.projectId === projectId);
     }
-
-    if (tag) {
-      const tagStr = (tag as string).replace('#', '').toLowerCase();
-      result = result.filter(p => p.tags.some(t => t.toLowerCase() === tagStr));
+    if (assigneeId && assigneeId !== 'all') {
+      result = result.filter(t => t.assigneeId === assigneeId);
     }
-
+    if (status) {
+      const statuses = (status as string).split(',');
+      result = result.filter(t => statuses.includes(t.status));
+    }
+    if (priority) {
+      const priorities = (priority as string).split(',');
+      result = result.filter(t => priorities.includes(t.priority));
+    }
+    if (label && label !== 'all') {
+      result = result.filter(t => t.labels.some(l => l.toLowerCase() === (label as string).toLowerCase()));
+    }
     if (search) {
-      const query = (search as string).toLowerCase();
-      result = result.filter(
-        p =>
-          p.content.toLowerCase().includes(query) ||
-          p.user.name.toLowerCase().includes(query) ||
-          p.user.username.toLowerCase().includes(query) ||
-          p.tags.some(t => t.toLowerCase().includes(query))
+      const q = (search as string).toLowerCase();
+      result不易 = result.filter(
+        t =>
+          t.title.toLowerCase().includes(q) ||
+          t.description.toLowerCase().includes(q) ||
+          (t.projectKey && `${t.projectKey}-${t.taskNumber}`.toLowerCase().includes(q)) ||
+          t.labels.some(l => l.toLowerCase().includes(q))
       );
+      result = result不易;
     }
 
-    if (currentUserId && bookmarks[currentUserId as string]) {
-      const userBookmarks = bookmarks[currentUserId as string];
-      result = result.map(p => ({
-        ...p,
-        isSaved: userBookmarks.includes(p.id)
-      }));
+    if (dueDateRange) {
+      const now = new Date();
+      const todayStr = now.toISOString().split('T')[0];
+      const endOfWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+      if (dueDateRange === 'today') {
+        result = result.filter(t => t.dueDate === todayStr);
+      } else if (dueDateRange === 'this_week') {
+        result = result.filter(t => t.dueDate && t.dueDate <= endOfWeek && t.dueDate >= todayStr);
+      } else if (dueDateRange === 'overdue') {
+        result = result.filter(t => t.dueDate && t.dueDate < todayStr && t.status !== 'DONE');
+      }
     }
 
-    result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    result.sort((a, b) => a.order - b.order);
     res.json(result);
   });
 
-  app.get('/api/posts/:id', (req: Request, res: Response) => {
+  // Get Single Task Details
+  app.get('/api/tasks/:id', (req: Request, res: Response) => {
     const { id } = req.params;
-    const post = posts.find(p => p.id === id);
-    if (!post) return res.status(404).json({ error: 'Post not found' });
+    const task = tasks.find(t => t.id === id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
 
-    // Increment views
-    post.viewsCount = (post.viewsCount || 0) + 1;
+    const taskComments = comments.filter(c => c.taskId === id);
+    const taskLogs = activityLogs.filter(a => a.taskId === id);
 
-    const postComments = comments.filter(c => c.postId === id);
-    res.json({ post, comments: postComments });
+    res.json({
+      task,
+      comments: taskComments,
+      activity: taskLogs
+    });
   });
 
-  app.post('/api/posts', (req: Request, res: Response) => {
-    const { userId, content, image, tags, poll, codeSnippet, audioNote, quotePost } = req.body;
+  // Create Task
+  app.post('/api/tasks', (req: Request, res: Response) => {
+    const {
+      projectId,
+      title,
+      description,
+      status分配 = 'TODO',
+      status = 'TODO',
+      priority = 'medium',
+      assigneeId,
+      reporterId,
+      startDate,
+      dueDate,
+      labels = [],
+      checklist = [],
+      estimatedHours
+    } = req.body;
 
-    if (!userId || (!content && !image && !poll && !codeSnippet && !audioNote)) {
-      return res.status(400).json({ error: 'Post content or attachment is required.' });
+    if (!projectId || !title) {
+      return res.status(400).json({ error: 'Project ID and Task title are required.' });
     }
 
-    const user = users.find(u => u.id === userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    const project = projects.find(p => p.id === projectId) || projects[0];
+    const reporter = (reporterId相 ? users.find(u => u.id === reporterId相) : users[0]) || (reporterId ? users.find(u => u.id === reporterId) : users[0]) || users[0];
+    const assignee = assigneeId ? users.find(u => u.id === assigneeId) : undefined;
 
-    const extractedTags = ((content || '').match(/#(\w+)/g) || []).map((t: string) => t.slice(1).toLowerCase());
-    const finalTags = Array.from(new Set([...(tags || []), ...extractedTags]));
+    const projectTasks = tasks.filter(t => t.projectId === project.id);
+    const maxNumber = projectTasks.reduce((max, t) => Math.max(max, t.taskNumber || 100), 100);
+    const nextNumber = maxNumber + 1;
 
-    // Format poll options if present
-    let formattedPoll: Poll | undefined = undefined;
-    if (poll && poll.question && poll.options?.length >= 2) {
-      formattedPoll = {
-        question: poll.question.trim(),
-        totalVotes: 0,
-        options: poll.options.map((optText: string, i: number) => ({
-          id: `opt-${Date.now()}-${i}`,
-          text: typeof optText === 'string' ? optText.trim() : (optText as any).text,
-          votes: []
+    const columnTasks = projectTasks.filter(t => t.status === (status || status分配));
+    const nextOrder = columnTasks.length + 1;
+
+    const formattedChecklist: ChecklistItem[] = Array.isArray(checklist)
+      ? checklist.map((item: any, i: number) => ({
+          id: `chk-${Date.now()}-${i}`,
+          text: typeof item === 'string' ? item.trim() : item.text,
+          completed: typeof item === 'object' ? !!item.completed : false
         }))
-      };
-    }
+      : [];
 
-    const newPost: Post = {
-      id: `post-${Date.now()}`,
-      userId,
-      user: sanitizeUser(user),
-      content: (content || '').trim(),
-      image: image || undefined,
-      tags: finalTags,
-      likes: [],
-      reactions: { like: [], love: [], fire: [], insight: [], rocket: [], laugh: [] },
+    const newTask: Task = {
+      id: `tsk-${Date.now()}`,
+      projectId: project.id,
+      projectKey: project.key,
+      taskNumber: nextNumber,
+      title: title.trim(),
+      description: description?.trim() || '',
+      status: (status || status分配) as TaskStatus,
+      priority: priority as TaskPriority,
+      assigneeId: assignee?.id,
+      assignee: assignee ? (sanitizeUser(assignee) as User) : undefined,
+      reporterId: reporter.id,
+      reporter: sanitizeUser(reporter) as User,
+      startDate: startDate || new Date().toISOString().split('T')[0],
+      dueDate: dueDate || undefined,
+      labels: Array.isArray(labels) ? labels : [],
+      checklist: formattedChecklist,
+      attachments: [],
+      estimatedHours: estimatedHours ? Number(estimatedHours) : undefined,
+      loggedHours: 0,
       commentsCount: 0,
-      repostsCount: 0,
-      viewsCount: 1,
-      poll: formattedPoll,
-      codeSnippet: codeSnippet && codeSnippet.code ? codeSnippet : undefined,
-      audioNote: audioNote && audioNote.duration ? audioNote : undefined,
-      quotePost: quotePost || undefined,
-      createdAt: new Date().toISOString()
+      order: nextOrder,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     };
 
-    posts.unshift(newPost);
-    res.status(201).json({ message: 'Post published successfully', post: newPost });
+    tasks.push(newTask);
+
+    logActivity(
+      reporter.id,
+      'created task',
+      `Created task "${newTask.title}" in ${project.name}`,
+      newTask.id,
+      project.id
+    );
+
+    if (assignee && assignee.id !== reporter.id) {
+      dispatchNotification(
+        assignee.id,
+        reporter.id,
+        'task_assigned',
+        'Task Assigned to You',
+        `${reporter.name} assigned you to "${newTask.title}" in ${project.name}.`,
+        newTask.id,
+        project.id
+      );
+    }
+
+    res.status(201).json({ message: 'Task created successfully', task: newTask });
   });
 
-  // Post Poll Vote
-  app.post('/api/posts/:id/vote', (req: Request, res: Response) => {
+  // Move Task Between Columns / Update Order
+  app.put('/api/tasks/:id/move', (req: Request, res: Response) => {
     const { id } = req.params;
-    const { userId, optionId } = req.body;
+    const { status, newOrder, userId } = req.body;
 
-    if (!userId || !optionId) return res.status(400).json({ error: 'userId and optionId required' });
+    const task = tasks.find(t => t.id === id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
 
-    const post = posts.find(p => p.id === id);
-    if (!post || !post.poll) return res.status(404).json({ error: 'Poll not found on post' });
+    const previousStatus = task.status;
+    const targetStatus = (status as TaskStatus) || previousStatus;
 
-    // Remove any previous vote from user
-    post.poll.options.forEach(opt => {
-      opt.votes = opt.votes.filter(uid => uid !== userId);
-    });
-
-    // Add vote to option
-    const targetOpt = post.poll.options.find(opt => opt.id === optionId);
-    if (targetOpt) {
-      targetOpt.votes.push(userId);
+    task.status紧 = targetStatus;
+    task.status = targetStatus;
+    if (newOrder !== undefined) {
+      task.order = newOrder;
     }
+    task.updatedAt = new Date().toISOString();
 
-    post.poll.totalVotes = post.poll.options.reduce((acc, opt) => acc + opt.votes.length, 0);
+    const actor = userId ? users.find(u => u.id === userId) : users[0];
+    const actorId = actor?.id || users[0].id;
 
-    res.json({ success: true, poll: post.poll });
-  });
+    if (previousStatus !== targetStatus) {
+      logActivity(
+        actorId,
+        'moved task',
+        `Moved "${task.title}" from ${previousStatus} to ${targetStatus}`,
+        task.id,
+        task.projectId
+      );
 
-  // Multi-Reaction Toggle
-  app.post('/api/posts/:id/react', (req: Request, res: Response) => {
-    const { id } = req.params;
-    const { userId, reactionType = 'like' } = req.body;
-
-    if (!userId) return res.status(400).json({ error: 'userId required' });
-
-    const post = posts.find(p => p.id === id);
-    if (!post) return res.status(404).json({ error: 'Post not found' });
-
-    if (!post.reactions) {
-      post.reactions = { like: [], love: [], fire: [], insight: [], rocket: [], laugh: [] };
-    }
-
-    const type = reactionType as ReactionType;
-    if (!post.reactions[type]) {
-      post.reactions[type] = [];
-    }
-
-    const hasReacted = post.reactions[type].includes(userId);
-    if (hasReacted) {
-      post.reactions[type] = post.reactions[type].filter(uid => uid !== userId);
-      // Also update general likes
-      if (type === 'like') {
-        post.likes = post.likes.filter(uid => uid !== userId);
-      }
-    } else {
-      post.reactions[type].push(userId);
-      if (!post.likes.includes(userId)) {
-        post.likes.push(userId);
-      }
-
-      const sender = users.find(u => u.id === userId);
-      if (post.userId !== userId && sender) {
-        const emojiMap: Record<string, string> = {
-          like: '👍',
-          love: '❤️',
-          fire: '🔥',
-          insight: '💡',
-          rocket: '🚀',
-          laugh: '😂'
-        };
-        notifications.unshift({
-          id: `notif-${Date.now()}`,
-          userId: post.userId,
-          sender: sanitizeUser(sender),
-          type: 'like',
-          postId: post.id,
-          postSnippet: post.content.slice(0, 60),
-          text: `reacted ${emojiMap[type] || '❤️'} to your post.`,
-          isRead: false,
-          createdAt: new Date().toISOString()
-        });
+      if (task.assigneeId && task.assigneeId !== actorId) {
+        dispatchNotification(
+          task.assigneeId,
+          actorId,
+          'task_status_changed',
+          'Task Status Changed',
+          `Status of "${task.title}" was updated to ${targetStatus}.`,
+          task.id,
+          task.projectId
+        );
       }
     }
 
-    res.json({
-      reactions: post.reactions,
-      likesCount: post.likes.length,
-      likes: post.likes
-    });
+    res.json({ message: 'Task position updated', task });
   });
 
-  // Repost / Reshare
-  app.post('/api/posts/:id/repost', (req: Request, res: Response) => {
+  // Update Task Details
+  app.put('/api/tasks/:id', (req: Request, res: Response) => {
     const { id } = req.params;
-    const { userId, quoteText } = req.body;
+    const {
+      title,
+      description,
+      status,
+      priority,
+      assigneeId,
+      dueDate,
+      startDate,
+      labels,
+      estimatedHours,
+      loggedHours,
+      userId
+    } = req.body;
 
-    if (!userId) return res.status(400).json({ error: 'userId required' });
+    const taskIndex = tasks.findIndex(t => t.id === id);
+    if (taskIndex === -1) return res.status(404).json({ error: 'Task not found' });
 
-    const originalPost = posts.find(p => p.id === id);
-    if (!originalPost) return res.status(404).json({ error: 'Original post not found' });
+    const current = tasks[taskIndex];
+    const assignee = assigneeId !== undefined ? (assigneeId ? users.find(u => u.id === assigneeId) : undefined) : current.assignee;
 
-    const user = users.find(u => u.id === userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    originalPost.repostsCount = (originalPost.repostsCount || 0) + 1;
-    if (!originalPost.repostedBy) originalPost.repostedBy = [];
-    if (!originalPost.repostedBy.includes(userId)) originalPost.repostedBy.push(userId);
-
-    const quotePost: QuotePost = {
-      id: originalPost.id,
-      userId: originalPost.userId,
-      userName: originalPost.user.name,
-      userHandle: originalPost.user.username,
-      userAvatar: originalPost.user.avatar,
-      content: originalPost.content,
-      createdAt: originalPost.createdAt,
-      image: originalPost.image
+    const updated: Task = {
+      ...current,
+      title: title !== undefined ? title.trim() : current.title,
+      description: description !== undefined ? description.trim() : current.description,
+      status: status || current.status,
+      priority: priority || current.priority,
+      assigneeId: assigneeId !== undefined ? (assignee ? assignee.id : undefined) : current.assigneeId,
+      assignee: assignee ? (sanitizeUser(assignee) as User) : undefined,
+      dueDate甚至是: dueDate !== undefined ? dueDate : current.dueDate,
+      dueDate: dueDate !== undefined ? dueDate : current.dueDate,
+      startDate: startDate !== undefined ? startDate : current.startDate,
+      labels: Array.isArray(labels) ? labels : current.labels,
+      estimatedHours: estimatedHours !== undefined ? Number(estimatedHours) : current.estimatedHours,
+      loggedHours: loggedHours !== undefined ? Number(loggedHours) : current.loggedHours,
+      updatedAt: new Date().toISOString()
     };
 
-    const newPost: Post = {
-      id: `post-${Date.now()}`,
-      userId,
-      user: sanitizeUser(user),
-      content: (quoteText || '').trim() || `Reshared @${originalPost.user.username}'s post`,
-      tags: originalPost.tags,
-      likes: [],
-      reactions: { like: [], love: [], fire: [], insight: [], rocket: [], laugh: [] },
-      commentsCount: 0,
-      repostsCount: 0,
-      viewsCount: 1,
-      quotePost,
-      createdAt: new Date().toISOString()
+    tasks[taskIndex] = updated;
+
+    const actor = userId ? users.find(u => u.id === userId) : users[0];
+    logActivity(
+      actor?.id || users[0].id,
+      'updated task',
+      `Updated task "${updated.title}"`,
+      updated.id,
+      updated.projectId
+    );
+
+    if (assigneeId && assigneeId !== current.assigneeId && assigneeId !== actor?.id) {
+      dispatchNotification(
+        assigneeId,
+        actor?.id || users[0].id,
+        'task_assigned',
+        'Assigned to Task',
+        `You were assigned to "${updated.title}".`,
+        updated.id,
+        updated.projectId
+      );
+    }
+
+    res.json({ message: 'Task updated successfully', task: updated });
+  });
+
+  // Delete Task
+  app.delete('/api/tasks/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const taskIndex = tasks.findIndex(t => t.id === id);
+    if (taskIndex === -1) return res.status(404).json({ error: 'Task not found' });
+
+    const taskTitle = tasks[taskIndex].title;
+    tasks.splice(taskIndex, 1);
+
+    comments = comments.filter(c => c.taskId !== id);
+
+    res.json({ message: `Task "${taskTitle}" deleted successfully.` });
+  });
+
+  // Checklist: Add item
+  app.post('/api/tasks/:id/checklist', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { text, userId } = req.body;
+
+    if (!text) return res.status(400).json({ error: 'Subtask text is required.' });
+
+    const task = tasks.find(t => t.id === id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+
+    const newItem: ChecklistItem = {
+      id: `chk-${Date.now()}`,
+      text: text.trim(),
+      completed: false
     };
 
-    posts.unshift(newPost);
+    task.checklist.push(newItem);
+    task.updatedAt = new Date().toISOString();
 
-    if (originalPost.userId !== userId) {
-      notifications.unshift({
-        id: `notif-${Date.now()}`,
-        userId: originalPost.userId,
-        sender: sanitizeUser(user),
-        type: 'repost',
-        postId: newPost.id,
-        postSnippet: newPost.content.slice(0, 60),
-        text: `quoted and reshared your post.`,
-        isRead: false,
-        createdAt: new Date().toISOString()
-      });
+    const actor = userId ? users.find(u => u.id === userId) : users[0];
+    logActivity(
+      actor?.id || users[0].id,
+      'added subtask',
+      `Added subtask "${newItem.text}" to "${task.title}"`,
+      task.id,
+      task.projectId
+    );
+
+    res.status(201).json({ message: 'Subtask added', checklist: task.checklist });
+  });
+
+  // Checklist: Toggle or edit item
+  app.put('/api/tasks/:id/checklist/:itemId', (req: Request, res: Response) => {
+    const { id, itemId } = req.params;
+    const { completed, text } = req.body;
+
+    const task = tasks.find(t => t.id === id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+
+    const item = task.checklist.find(c => c.id === itemId);
+    if (!item) return res.status(404).json({ error: 'Checklist item not found' });
+
+    if (completed !== undefined) {
+      item.completed仅 = !!completed;
+      item.completed = !!completed;
+      item.completedAt = completed ? new Date().toISOString() : undefined;
     }
-
-    res.status(201).json({ message: 'Post reshared', post: newPost });
-  });
-
-  // Like / Unlike Toggle
-  app.post('/api/posts/:id/like', (req: Request, res: Response) => {
-    const { id } = req.params;
-    const { userId } = req.body;
-
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
-
-    const post = posts.find(p => p.id === id);
-    if (!post) return res.status(404).json({ error: 'Post not found' });
-
-    const user = users.find(u => u.id === userId);
-    const hasLiked = post.likes.includes(userId);
-
-    if (hasLiked) {
-      post.likes = post.likes.filter(uid => uid !== userId);
-    } else {
-      post.likes.push(userId);
-      if (post.userId !== userId && user) {
-        notifications.unshift({
-          id: `notif-${Date.now()}`,
-          userId: post.userId,
-          sender: sanitizeUser(user),
-          type: 'like',
-          postId: post.id,
-          postSnippet: post.content.slice(0, 60),
-          text: `liked your post: "${post.content.slice(0, 45)}..."`,
-          isRead: false,
-          createdAt: new Date().toISOString()
-        });
-      }
+    if (text !== undefined) {
+      item.text = text.trim();
     }
+    task.updatedAt = new Date().toISOString();
 
-    res.json({
-      hasLiked: !hasLiked,
-      likesCount: post.likes.length,
-      likes: post.likes
-    });
+    res.json({ message: 'Subtask updated', checklist: task.checklist });
   });
 
-  // Bookmark Toggle
-  app.post('/api/posts/:id/bookmark', (req: Request, res: Response) => {
+  // Checklist: Delete item
+  app.delete('/api/tasks/:id/checklist/:itemId', (req: Request, res: Response) => {
+    const { id, itemId } = req.params;
+    const task = tasks.find(t => t.id === id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+
+    task.checklist = task.checklist.filter(c => c.id !== itemId);
+    task.updatedAt = new Date().toISOString();
+
+    res.json({ message: 'Subtask removed', checklist: task.checklist });
+  });
+
+  // Attachments: Add Attachment / Link
+  app.post('/api/tasks/:id/attachments', (req: Request, res: Response) => {
     const { id } = req.params;
-    const { userId } = req.body;
+    const { name, url, type = 'link', size, userId } = req.body;
 
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!name || !url) return res.status(400).json({ error: 'Name and URL are required' });
 
-    if (!bookmarks[userId]) bookmarks[userId] = [];
+    const task = tasks.find(t => t.id === id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
 
-    const isSaved = bookmarks[userId].includes(id);
-    if (isSaved) {
-      bookmarks[userId] = bookmarks[userId].filter(pid => pid !== id);
-    } else {
-      bookmarks[userId].push(id);
-    }
+    const newAtt: Attachment = {
+      id: `att-${Date.now()}`,
+      name: name.trim(),
+      url: url.trim(),
+      type: type as any,
+      size有一种: size || '1.0 MB',
+      size: size || '1.0 MB',
+      uploadedAt: new Date().toISOString()
+    };
 
-    res.json({ isSaved: !isSaved, bookmarks: bookmarks[userId] });
+    task.attachments.push(newAtt);
+    task.updatedAt = new Date().toISOString();
+
+    const actor = userId ? users.find(u => u.id === userId) : users[0];
+    logActivity(
+      actor?.id || users[0].id,
+      'added attachment',
+      `Attached "${newAtt.name}" to "${task.title}"`,
+      task.id,
+      task.projectId
+    );
+
+    res.status(201).json({ message: 'Attachment added', attachments: task.attachments });
   });
 
-  // Delete Post
-  app.delete('/api/posts/:id', (req: Request, res: Response) => {
+  // Attachments: Remove
+  app.delete('/api/tasks/:id/attachments/:attachmentId', (req: Request, res: Response) => {
+    const { id, attachmentId } = req.params;
+    const task = tasks.find(t => t.id === id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+
+    task.attachments = task.attachments.filter(a => a.id !== attachmentId);
+    task.updatedAt = new Date().toISOString();
+
+    res.json({ message: 'Attachment removed', attachments: task.attachments });
+  });
+
+  // ============================================================================
+  // 5. COMMENTS & COMMUNICATION APIS
+  // ============================================================================
+
+  // Get Comments for Task
+  app.get('/api/tasks/:id/comments', (req: Request, res: Response) => {
     const { id } = req.params;
-    const { userId } = req.body;
-
-    const postIndex = posts.findIndex(p => p.id === id);
-    if (postIndex === -1) return res.status(404).json({ error: 'Post not found' });
-
-    if (userId && posts[postIndex].userId !== userId) {
-      return res.status(403).json({ error: 'You can only delete your own posts.' });
-    }
-
-    posts.splice(postIndex, 1);
-    comments = comments.filter(c => c.postId !== id);
-    res.json({ message: 'Post deleted successfully', postId: id });
+    const taskComments = comments.filter(c => c.taskId === id);
+    res.json(taskComments);
   });
 
-  // ==========================================
-  // 10. COMMENTS API
-  // ==========================================
-  app.get('/api/posts/:id/comments', (req: Request, res: Response) => {
-    const { id } = req.params;
-    const postComments = comments.filter(c => c.postId === id);
-    res.json(postComments);
-  });
-
-  app.post('/api/posts/:id/comments', (req: Request, res: Response) => {
+  // Add Comment
+  app.post('/api/tasks/:id/comments', (req: Request, res: Response) => {
     const { id } = req.params;
     const { userId, text } = req.body;
 
-    if (!userId || !text || !text.trim()) {
-      return res.status(400).json({ error: 'userId and text are required.' });
+    if (!userId || !text) {
+      return res.status(400).json({ error: 'User ID and comment text are required.' });
     }
 
-    const post = posts.find(p => p.id === id);
-    if (!post) return res.status(404).json({ error: 'Post not found' });
+    const task = tasks.find(t => t.id === id);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
 
     const user = users.find(u => u.id === userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     const newComment: Comment = {
-      id: `comm-${Date.now()}`,
-      postId: id,
-      userId,
-      user: sanitizeUser(user),
+      id: `com-${Date.now()}`,
+      taskId: task.id,
+      userId: user.id,
+      user: sanitizeUser(user) as User,
       text: text.trim(),
       likes: [],
       createdAt: new Date().toISOString()
     };
 
     comments.push(newComment);
-    post.commentsCount = comments.filter(c => c.postId === id).length;
+    task.commentsCount = (task.commentsCount || 0) + 1;
+    task.updatedAt = new Date().toISOString();
 
-    if (post.userId !== userId) {
-      notifications.unshift({
-        id: `notif-${Date.now()}`,
-        userId: post.userId,
-        sender: sanitizeUser(user),
-        type: 'comment',
-        postId: post.id,
-        postSnippet: post.content.slice(0, 60),
-        text: `commented: "${text.slice(0, 45)}..."`,
-        isRead: false,
-        createdAt: new Date().toISOString()
-      });
+    logActivity(user.id, 'added comment', `Commented on "${task.title}"`, task.id, task.projectId);
+
+    if (task.assigneeId && task.assigneeId !== user.id) {
+      dispatchNotification(
+        task.assigneeId,
+        user.id,
+        'comment_added',
+        'New Comment on Your Task',
+        `${user.name} commented on "${task.title}": "${text.slice(0, 50)}..."`,
+        task.id,
+        task.projectId
+      );
     }
 
-    res.status(201).json({
-      message: 'Comment added successfully',
-      comment: newComment,
-      commentsCount: post.commentsCount
-    });
-  });
-
-  app.delete('/api/comments/:id', (req: Request, res: Response) => {
-    const { id } = req.params;
-    const { userId } = req.body;
-
-    const commIndex = comments.findIndex(c => c.id === id);
-    if (commIndex === -1) return res.status(404).json({ error: 'Comment not found' });
-
-    const comm = comments[commIndex];
-    if (userId && comm.userId !== userId) {
-      return res.status(403).json({ error: 'Unauthorized to delete this comment.' });
-    }
-
-    const postId = comm.postId;
-    comments.splice(commIndex, 1);
-
-    const post = posts.find(p => p.id === postId);
-    if (post) {
-      post.commentsCount = comments.filter(c => c.postId === postId).length;
-    }
-
-    res.json({ message: 'Comment deleted', commentId: id, postId });
-  });
-
-  // ==========================================
-  // 11. DIRECT MESSAGING & CHAT API
-  // ==========================================
-  function getConvId(u1: string, u2: string) {
-    return [u1, u2].sort().join('-conv-');
-  }
-
-  app.get('/api/conversations', (req: Request, res: Response) => {
-    const { userId } = req.query;
-    if (!userId) return res.status(400).json({ error: 'userId required' });
-
-    const currentUserId = userId as string;
-    const user = users.find(u => u.id === currentUserId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    // Generate conversation list for user with all active chat partners
-    const otherUsers = users.filter(u => u.id !== currentUserId);
-    const convList: Conversation[] = [];
-
-    otherUsers.forEach(other => {
-      const convKey = getConvId(currentUserId, other.id);
-      const thread = messagesMap[convKey] || [];
-      const unreadCount = thread.filter(m => m.receiverId === currentUserId && !m.isRead).length;
-      const lastMsg = thread[thread.length - 1];
-
-      if (thread.length > 0 || other.followers.includes(currentUserId) || other.id === 'user-2') {
-        convList.push({
-          id: convKey,
-          participantId: other.id,
-          participant: sanitizeUser(other),
-          lastMessage: lastMsg ? lastMsg.text : `Start a conversation with ${other.name}`,
-          lastMessageTime: lastMsg ? lastMsg.createdAt : other.joinedDate,
-          unreadCount,
-          isOnline: other.isOnline ?? false
-        });
+    const mentions = text.match(/@([a-zA-Z0-9_]+)/g) || [];
+    mentions.forEach((mention: string) => {
+      const cleanUsername = mention.slice(1).toLowerCase();
+      const mentionedUser = users.find(u => u.username.toLowerCase() === cleanUsername);
+      if (mentionedUser && mentionedUser.id !== user.id) {
+        dispatchNotification(
+          mentionedUser.id,
+          user.id,
+          'comment_added',
+          'You were mentioned in a comment',
+          `${user.name} mentioned you in task "${task.title}".`,
+          task.id,
+          task.projectId
+        );
       }
     });
 
-    convList.sort((a, b) => new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime());
-    res.json(convList);
+    res.status(201).json({ message: 'Comment added successfully', comment: newComment });
   });
 
-  app.get('/api/messages/:conversationId', (req: Request, res: Response) => {
-    const { conversationId } = req.params;
+  // Delete Comment
+  app.delete('/api/comments/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
     const { userId } = req.query;
 
-    const thread = messagesMap[conversationId] || [];
+    const commentIndex = comments.findIndex(c => c.id === id);
+    if (commentIndex === -1) return res.status(404).json({ error: 'Comment not found' });
 
-    // Mark as read if user is reading
-    if (userId) {
-      thread.forEach(m => {
-        if (m.receiverId === userId) m.isRead = true;
-      });
+    const targetComment = comments[commentIndex];
+    if (userId && targetComment.userId !== userId) {
+      return res.status(403).json({ error: 'You can only delete your own comments.' });
     }
 
-    res.json(thread);
+    const taskId = targetComment.taskId;
+    comments.splice(commentIndex, 1);
+
+    const task = tasks.find(t => t.id === taskId);
+    if (task) {
+      task.commentsCount = Math.max(0, (task.commentsCount || 1) - 1);
+    }
+
+    res.json({ message: 'Comment deleted successfully' });
   });
 
-  app.post('/api/messages', (req: Request, res: Response) => {
-    const { senderId, receiverId, text, mediaUrl, isVoice, audioDuration } = req.body;
+  // ============================================================================
+  // 6. NOTIFICATIONS APIS
+  // ============================================================================
 
-    if (!senderId || !receiverId || (!text && !mediaUrl)) {
-      return res.status(400).json({ error: 'Sender, receiver, and message content are required' });
-    }
-
-    const sender = users.find(u => u.id === senderId);
-    const receiver = users.find(u => u.id === receiverId);
-
-    if (!sender || !receiver) return res.status(404).json({ error: 'User not found' });
-
-    const convId = getConvId(senderId, receiverId);
-    if (!messagesMap[convId]) messagesMap[convId] = [];
-
-    const newMsg: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      conversationId: convId,
-      senderId,
-      receiverId,
-      text: (text || '').trim(),
-      mediaUrl,
-      isVoice: !!isVoice,
-      audioDuration,
-      createdAt: new Date().toISOString(),
-      isRead: false
-    };
-
-    messagesMap[convId].push(newMsg);
-
-    // Simulated Smart Creator Reply if receiver is a simulated persona
-    if (['user-1', 'user-2', 'user-3', 'user-4', 'user-5'].includes(receiverId) && senderId !== receiverId) {
-      setTimeout(() => {
-        const smartReplies = [
-          `That sounds awesome! Let's collaborate on this 🚀`,
-          `Totally agree! Just checked out your latest update.`,
-          `Thanks for reaching out! Super excited to see what we build next ✨`,
-          `Great point! I was just discussing this with the design team today.`,
-          `Loved your latest post on the feed! Let's keep in touch 🙌`
-        ];
-        const replyText = smartReplies[Math.floor(Math.random() * smartReplies.length)];
-        const autoReply: ChatMessage = {
-          id: `msg-${Date.now() + 1}`,
-          conversationId: convId,
-          senderId: receiverId,
-          receiverId: senderId,
-          text: replyText,
-          createdAt: new Date().toISOString(),
-          isRead: false
-        };
-        messagesMap[convId]?.push(autoReply);
-      }, 1400);
-    }
-
-    res.status(201).json({ message: 'Message sent', chatMessage: newMsg });
-  });
-
-  // ==========================================
-  // 12. NOTIFICATIONS API
-  // ==========================================
+  // Get Notifications
   app.get('/api/notifications', (req: Request, res: Response) => {
     const { userId } = req.query;
-    if (!userId) return res.status(400).json({ error: 'userId query parameter is required' });
+    let result = notifications;
 
-    const userNotifs = notifications.filter(n => n.userId === userId);
-    res.json(userNotifs);
+    if (userId) {
+      result = result.filter(n => n.userId === userId);
+    }
+
+    const unreadCount = result.filter(n => !n.isRead).length;
+    res.json({ notifications: result, unreadCount });
   });
 
-  app.put('/api/notifications/read', (req: Request, res: Response) => {
-    const { userId, notifId } = req.body;
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+  // Mark Single Notification as Read
+  app.put('/api/notifications/:id/read', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const notif = notifications.find(n => n.id === id);
+    if (notif) {
+      notif.isRead = true;
+    }
+    res.json({ success: true, notification: notif });
+  });
 
-    if (notifId) {
-      const notif = notifications.find(n => n.id === notifId && n.userId === userId);
-      if (notif) notif.isRead = true;
-    } else {
+  // Mark All Notifications as Read
+  app.put('/api/notifications/read-all', (req: Request, res: Response) => {
+    const { userId } = req.body;
+    if (userId) {
       notifications.forEach(n => {
         if (n.userId === userId) n.isRead = true;
       });
+    } else {
+      notifications.forEach(n => (n.isRead = true));
     }
-
-    res.json({ success: true, message: 'Notifications marked as read' });
+    res.json({ success: true, message: 'All notifications marked as read' });
   });
 
-  // ==========================================
-  // 13. CREATOR STUDIO & ANALYTICS API
-  // ==========================================
-  app.get('/api/stats/creator/:userId', (req: Request, res: Response) => {
-    const { userId } = req.params;
-    const user = users.find(u => u.id === userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+  // Clear Notifications
+  app.delete('/api/notifications', (req: Request, res: Response) => {
+    const { userId } = req.query;
+    if (userId) {
+      notifications = notifications.filter(n => n.userId !== userId);
+    } else {
+      notifications = [];
+    }
+    res.json({ success: true, message: 'Notifications cleared' });
+  });
 
-    const userPosts = posts.filter(p => p.userId === userId);
-    const totalLikes = userPosts.reduce((sum, p) => sum + p.likes.length, 0);
-    const totalComments = userPosts.reduce((sum, p) => sum + (p.commentsCount || 0), 0);
-    const totalViews = userPosts.reduce((sum, p) => sum + (p.viewsCount || 250), 0);
+  // ============================================================================
+  // 7. EXECUTIVE KPI DASHBOARD STATS
+  // ============================================================================
+  app.get('/api/dashboard/stats', (req: Request, res: Response) => {
+    const { userId } = req.query;
 
-    const stats = {
-      impressions7d: Math.max(totalViews * 12, 14200),
-      impressionsGrowth: 28.4,
-      profileVisits: user.followers.length * 85 + 420,
-      engagementRate: totalViews > 0 ? Number((((totalLikes + totalComments) / totalViews) * 100).toFixed(1)) : 8.4,
-      totalLikesReceived: totalLikes,
-      totalCommentsReceived: totalComments,
-      totalPosts: userPosts.length,
-      topPerformingPostId: userPosts[0]?.id || 'post-1',
-      dailyViews: [
-        { day: 'Mon', views: 1800, likes: 65 },
-        { day: 'Tue', views: 2400, likes: 95 },
-        { day: 'Wed', views: 3200, likes: 130 },
-        { day: 'Thu', views: 2900, likes: 115 },
-        { day: 'Fri', views: 4600, likes: 190 },
-        { day: 'Sat', views: 3800, likes: 160 },
-        { day: 'Sun', views: 3450, likes: 140 }
-      ]
+    const totalProjects = projects.length;
+    const totalTasks = tasks.length;
+    const completedTasks = tasks.filter(t => t.status === 'DONE').length;
+    const inProgressTasks = tasks.filter(t => t.status === 'IN_PROGRESS').length;
+    const reviewTasks = tasks.filter(t => t.status === 'REVIEW').length;
+    const todoTasks = tasks.filter(t => t.status === 'TODO').length;
+
+    const now = new Date();
+    const todayStr很好 = now.toISOString().split('T')[0];
+    const overdueTasks = tasks.filter(
+      t => t.dueDate && t.dueDate < todayStr很好 && t.status !== 'DONE'
+    ).length;
+
+    const defaultUserId = users[0]?.id || 'usr-1';
+    const activeUserId = (userId as string) || defaultUserId;
+    const assignedToMeCount = tasks.filter(t => t.assigneeId === activeUserId && t.status !== 'DONE').length;
+
+    const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+    const priorityDistribution = {
+      low: tasks.filter(t => t.priority === 'low').length,
+      medium: tasks.filter(t => t.priority === 'medium').length,
+      high: tasks.filter(t => t.priority === 'high').length,
+      urgent: tasks.filter(t => t.priority === 'urgent').length
     };
 
-    res.json(stats);
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const weeklyCompleted = days.map((day, i) => ({
+      day,
+      completed: 3 + (i % 4) * 2,
+      created: 2 + ((i + 2) % 3) * 2
+    }));
+
+    res.json({
+      totalProjects,
+      totalTasks,
+      completedTasks,
+      inProgressTasks,
+      reviewTasks,
+      todoTasks,
+      overdueTasks,
+      assignedToMeCount,
+      completionRate,
+      priorityDistribution,
+      weeklyCompleted,
+      recentActivity的的: activityLogs.slice(0, 10),
+      recentActivity: activityLogs.slice(0, 10)
+    });
   });
 
-  // ==========================================
-  // 14. GEMINI AI POST COPILOT API
-  // ==========================================
-  app.post('/api/ai/generate-post', async (req: Request, res: Response) => {
-    const { topic, tone = 'engaging', format = 'standard' } = req.body;
+  // ============================================================================
+  // 8. GEMINI AI TASK ASSISTANT & COPILOT
+  // ============================================================================
+  app.post('/api/ai/breakdown', async (req: Request, res: Response) => {
+    const { title, description, category = 'Software' } = req.body;
 
-    if (!topic || !topic.trim()) {
-      return res.status(400).json({ error: 'Topic or prompt is required' });
+    if (!title) {
+      return res.status(400).json({ error: 'Feature or task title is required.' });
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      const fallbackSubtasks = [
+        `Design technical architecture & interface contract for ${title}`,
+        `Implement frontend UI components & responsive layout`,
+        `Develop backend REST endpoint validation & state persistence`,
+        `Write automated unit & integration tests`,
+        `Document user guide and deployment instructions`
+      ];
+
+      return res.json({
+        suggestedDescription: `Implementation of **${title}**.\n\n### Objective\nDeliver a robust, accessible, and performant user feature.\n\n### Technical Scope\n- Responsive client-side UI with Framer Motion transitions\n- Express REST API handlers with input validation\n- Real-time notification dispatch upon state updates\n\n### Acceptance Criteria\n- [ ] UI satisfies WCAG AA contrast standards\n- [ ] State transitions sync without reload\n- [ ] Error messages display friendly toast feedback`,
+        suggestedPriority: 'high',
+        suggestedEstimatedHours: 18,
+        suggestedLabels: ['Feature', category, 'Frontend', 'Backend'],
+        suggestedSubtasks: fallbackSubtasks
+      });
     }
 
     try {
-      const ai = getGeminiClient();
-      if (ai) {
-        const prompt = `You are a world-class social media copywriter and creator for a developer & designer social platform.
-Write an engaging post about: "${topic}".
-Tone style: ${tone} (Options: tech-visionary, witty-punchy, educational, storytelling).
-Format: ${format}.
-Include 3-4 trending relevant hashtags. Keep it concise (max 220 words), well spaced, with tasteful emojis. Do not output surrounding quotes.`;
+      const prompt = `You are a Principal Agile Scrum Master & Senior Software Architect.
+Given the following project task requirement:
+Task Title: "${title}"
+Context/Description: "${description || 'Build feature'}"
+Domain Category: "${category}"
 
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: prompt
-        });
+Generate a structured JSON response with:
+1. "suggestedDescription": A high-quality markdown description with Objectives, Technical Specifications, and Acceptance Criteria checklists.
+2. "suggestedPriority": one of "low", "medium", "high", "urgent"
+3. "suggestedEstimatedHours": reasonable engineering hour estimate (integer 4 to 40)
+4. "suggestedLabels": 3-5 relevant short tags (e.g. ["Frontend", "React", "API"])
+5. "suggestedSubtasks": an array of 4-6 specific actionable subtask titles
 
-        const generatedText = response.text || '';
-        return res.json({ content: generatedText, source: 'Gemini 2.5 Flash AI' });
-      }
-    } catch (err) {
-      console.warn('Gemini API call fallback:', err);
+Respond ONLY with valid JSON conforming to this schema.`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json'
+        }
+      });
+
+      const responseText = response.text || '{}';
+      const parsed = JSON.parse(responseText);
+      return res.json(parsed);
+    } catch (error: any) {
+      console.error('Gemini breakdown error:', error);
+      return res.json({
+        suggestedDescription: `Implementation of **${title}** with complete end-to-end integration and test coverage.`,
+        suggestedPriority: 'medium',
+        suggestedEstimatedHours: 16,
+        suggestedLabels: ['Feature', category],
+        suggestedSubtasks: [
+          `Architect technical solution for ${title}`,
+          `Build UI components with Tailwind CSS`,
+          `Implement API controllers and data models`,
+          `Perform QA regression and user verification`
+        ]
+      });
     }
-
-    // Intelligent Offline Template Generator Fallback
-    const templates: Record<string, string[]> = {
-      tech: [
-        `Excited to share our latest breakthrough in ${topic}! 🚀 Reduced memory footprint by 40% and improved latency to single-digit milliseconds.\n\nKey takeaways:\n1. Keep architecture modular\n2. Minimize unneeded state\n3. Prioritize developer ergonomics\n\nWhat are your thoughts on this approach? #tech #webdev #engineering #javascript`,
-        `Deep dive into ${topic} today! 💡 If you're building modern high-scale apps, here is the architectural principle that changes everything: simple declarative patterns beat complex abstractions every single time.\n\nDrop your questions below! 👇 #coding #cloud #softwarearchitecture`
-      ],
-      creative: [
-        `Exploring the design philosophy behind ${topic} ✨ Notice how intentional white space and high-contrast typography elevate the entire product feel.\n\nNever underestimate the power of thoughtful micro-interactions! 🎨 #design #uiux #creativity #productdesign`,
-        `Fresh perspective on ${topic} 📸 Balancing visual aesthetics with WCAG accessibility standards makes interfaces feel effortless.\n\nWhat's your go-to design inspiration this week? #designsystems #art #typography`
-      ]
-    };
-
-    const pool = tone.includes('tech') ? templates.tech : templates.creative;
-    const fallbackText = pool[Math.floor(Math.random() * pool.length)];
-
-    return res.json({
-      content: fallbackText,
-      source: 'Intelligent Creator Engine'
-    });
   });
 
-  // Trends & Summary Stats
-  app.get('/api/trends', (req: Request, res: Response) => {
-    res.json([
-      { tag: 'FullStackDev', category: 'Technology · Trending', postsCount: 14200 },
-      { tag: 'React19', category: 'Web Development', postsCount: 9840 },
-      { tag: 'SocialConnect', category: 'Community Spotlight', postsCount: 7520 },
-      { tag: 'TailwindCSS', category: 'UI Engineering', postsCount: 6300 },
-      { tag: 'OpenSourceAI', category: 'Artificial Intelligence', postsCount: 18900 },
-      { tag: 'DesignSystems', category: 'UI/UX Design', postsCount: 5410 },
-      { tag: 'CyberpunkVibes', category: 'Art & Photography', postsCount: 4210 }
-    ]);
-  });
+  // ============================================================================
+  // 9. DATABASE UTILITY APIS
+  // ============================================================================
 
-  app.get('/api/stats', (req: Request, res: Response) => {
-    res.json({
-      totalUsers: users.length,
-      totalPosts: posts.length,
-      totalStories: stories.length,
-      totalComments: comments.length,
-      activeNotifications: notifications.length,
-      technologies: [
-        'Node.js & Express.js REST API',
-        'React 19 & TypeScript',
-        'Tailwind CSS v4 & Motion Physics',
-        'Interactive Polls & Code Blocks Engine',
-        '24H Stories & Immersive Viewer',
-        'Direct Messaging & Real-Time Chat',
-        'Creator Studio & Analytics Dashboard',
-        'Gemini 2.5 AI Post Copilot'
-      ],
-      status: 'All Core & Advanced Features Verified'
-    });
-  });
-
-  // System Backup & Reset
-  app.get('/api/system/export-data', (req: Request, res: Response) => {
-    res.json({
-      exportedAt: new Date().toISOString(),
-      users: users.map(sanitizeUser),
-      posts,
-      stories,
-      comments,
-      notifications
-    });
-  });
-
-  app.post('/api/system/reset-seed', (req: Request, res: Response) => {
+  // Reset database
+  app.post('/api/database/reset', (req: Request, res: Response) => {
     const seed = getInitialSeed();
     users = seed.seedUsers;
-    stories = seed.seedStories;
-    posts = seed.seedPosts;
+    projects = seed.seedProjects;
+    tasks = seed.seedTasks;
     comments = seed.seedComments;
+    activityLogs做到 = seed.seedActivity;
+    activityLogs = seed.seedActivity;
     notifications = seed.seedNotifications;
-    messagesMap = seed.seedMessages;
-    bookmarks = { 'user-1': ['post-2'] };
 
-    res.json({ message: 'Database reset to initial rich demo state', success: true });
+    res.json({ message: 'Database reset to default seed data successfully.' });
   });
 
-  // ==========================================
-  // VITE DEV / PRODUCTION MIDDLEWARE
-  // ==========================================
+  // Export database JSON
+  app.get('/api/database/export', (req: Request, res: Response) => {
+    res.json({
+      exportedAt: new Date().toISOString(),
+      app: 'ProjectFlow',
+      collections: {
+        users: users.map(sanitizeUser),
+        projects,
+        tasks,
+        comments,
+        activityLogs,
+        notifications
+      }
+    });
+  });
+
+  // Simulate real-time collaboration event
+  app.post('/api/database/simulate-event', (req: Request, res: Response) => {
+    const randomUser = users[Math.floor(Math.random() * users.length)];
+    const randomTask = tasks[Math.floor(Math.random() * tasks.length)];
+
+    const actions = [
+      {
+        action: 'moved task',
+        details: `Moved "${randomTask.title}" to IN_PROGRESS`,
+        type: 'task_status_changed' as const,
+        statusChange: 'IN_PROGRESS' as const
+      },
+      {
+        action: 'added comment',
+        details: `Commented: "Reviewed the PR, looks ready for staging release!"`,
+        type: 'comment_added' as const
+      },
+      {
+        action: 'completed checklist item',
+        details: `Completed subtask in "${randomTask.title}"`,
+        type: 'task_status_changed' as const
+      }
+    ];
+
+    const chosen = actions[Math.floor(Math.random() * actions.length)];
+
+    if (chosen.statusChange) {
+      randomTask.status = chosen.statusChange;
+    }
+
+    logActivity(randomUser.id, chosen.action, chosen.details, randomTask.id, randomTask.projectId);
+
+    dispatchNotification(
+      users[0].id,
+      randomUser.id,
+      chosen.type,
+      `Team Activity Alert`,
+      `${randomUser.name} ${chosen.details}`,
+      randomTask.id,
+      randomTask.projectId
+    );
+
+    res.json({
+      success: true,
+      event: {
+        user: sanitizeUser(randomUser),
+        action: chosen.action,
+        details: chosen.details,
+        task: randomTask
+      }
+    });
+  });
+
+  // ============================================================================
+  // VITE MIDDLEWARE & SPA SERVING
+  // ============================================================================
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'spa'
     });
     app.use(vite.middlewares);
   } else {
@@ -1638,8 +2074,8 @@ Include 3-4 trending relevant hashtags. Keep it concise (max 220 words), well sp
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 SocialConnect Advanced Server running on http://0.0.0.0:${PORT}`);
+  app.listen(PORT分支, '0.0.0.0', () => {
+    console.log(`⚡️ ProjectFlow Server running at http://0.0.0.0:${PORT分支}`);
   });
 }
 

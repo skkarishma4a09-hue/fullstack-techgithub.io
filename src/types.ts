@@ -1,154 +1,154 @@
+export type ProjectRole = 'owner' | 'admin' | 'member' | 'viewer';
+
 export interface User {
   id: string;
   username: string;
   name: string;
   email: string;
   avatar: string;
-  coverImage?: string;
-  bio: string;
+  role: string; // e.g. "Tech Lead", "Senior Frontend", "UI/UX Designer"
+  department?: string; // e.g. "Engineering", "Design", "Product"
+  bio?: string;
   location?: string;
-  website?: string;
   joinedDate: string;
-  followers: string[]; // User IDs
-  following: string[]; // User IDs
-  badges?: string[];
-  isVerified?: boolean;
-  statusText?: string;
   isOnline?: boolean;
+  statusText?: string;
+  skills?: string[];
 }
 
-export interface PollOption {
+export interface ProjectMember {
+  user: User;
+  role: ProjectRole;
+  joinedAt: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  key: string; // e.g. "PRJ", "DES", "APP"
+  ownerId: string;
+  owner: User;
+  members: ProjectMember[];
+  color: string; // hex or Tailwind color token
+  icon: string; // lucide icon identifier
+  category: 'Software' | 'Design' | 'Marketing' | 'Operations' | 'Product';
+  startDate: string;
+  dueDate: string;
+  status: 'active' | 'completed' | 'on_hold' | 'archived';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'DONE';
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export interface ChecklistItem {
   id: string;
   text: string;
-  votes: string[]; // user IDs who voted
+  completed: boolean;
+  completedAt?: string;
 }
 
-export interface Poll {
-  question: string;
-  options: PollOption[];
-  totalVotes?: number;
-}
-
-export interface CodeSnippet {
-  language: string;
-  code: string;
-  title?: string;
-}
-
-export interface AudioNote {
-  duration: number; // in seconds
-  waveform: number[]; // relative bar heights 10-100
-  title?: string;
-}
-
-export type ReactionType = 'like' | 'love' | 'fire' | 'insight' | 'rocket' | 'laugh';
-
-export interface QuotePost {
+export interface Attachment {
   id: string;
-  userId: string;
-  userName: string;
-  userHandle: string;
-  userAvatar: string;
-  content: string;
-  createdAt: string;
-  image?: string;
+  name: string;
+  url: string;
+  type: 'file' | 'image' | 'link' | 'code';
+  size?: string;
+  uploadedAt: string;
 }
 
-export interface Post {
+export interface ActivityLog {
   id: string;
+  taskId?: string;
+  projectId?: string;
   userId: string;
   user: User;
-  content: string;
-  image?: string;
-  tags: string[];
-  likes: string[]; // User IDs who liked
-  reactions?: Record<ReactionType, string[]>; // User IDs per reaction
+  action: string;
+  details?: string;
+  timestamp: string;
+}
+
+export interface Task {
+  id: string;
+  projectId: string;
+  projectKey?: string;
+  taskNumber?: number; // e.g. 101 -> PRJ-101
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assigneeId?: string;
+  assignee?: User;
+  reporterId: string;
+  reporter: User;
+  startDate?: string;
+  dueDate?: string;
+  labels: string[];
+  checklist: ChecklistItem[];
+  attachments: Attachment[];
+  estimatedHours?: number;
+  loggedHours?: number;
   commentsCount: number;
-  repostsCount?: number;
-  repostedBy?: string[];
-  quotePost?: QuotePost;
-  poll?: Poll;
-  codeSnippet?: CodeSnippet;
-  audioNote?: AudioNote;
+  order: number;
   createdAt: string;
-  isSaved?: boolean;
-  viewsCount?: number;
+  updatedAt: string;
 }
 
 export interface Comment {
   id: string;
-  postId: string;
+  taskId: string;
   userId: string;
   user: User;
   text: string;
-  likes: string[];
+  likes: string[]; // user IDs
   createdAt: string;
+  updatedAt?: string;
 }
 
-export interface Story {
-  id: string;
-  userId: string;
-  user: User;
-  mediaUrl?: string;
-  backgroundGradient?: string;
-  text?: string;
-  tag?: string;
-  createdAt: string;
-  seenBy: string[]; // User IDs
-}
-
-export interface ChatMessage {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  receiverId: string;
-  text: string;
-  mediaUrl?: string;
-  isVoice?: boolean;
-  audioDuration?: number;
-  reaction?: string;
-  createdAt: string;
-  isRead: boolean;
-}
-
-export interface Conversation {
-  id: string;
-  participantId: string; // the other user ID
-  participant: User;
-  lastMessage: string;
-  lastMessageTime: string;
-  unreadCount: number;
-  isOnline?: boolean;
-}
+export type NotificationType =
+  | 'task_assigned'
+  | 'task_status_changed'
+  | 'comment_added'
+  | 'member_added'
+  | 'due_date_warning'
+  | 'project_created';
 
 export interface Notification {
   id: string;
   userId: string;
   sender: User;
-  type: 'like' | 'comment' | 'follow' | 'mention' | 'repost' | 'message';
-  postId?: string;
-  postSnippet?: string;
-  text: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  taskId?: string;
+  projectId?: string;
   isRead: boolean;
   createdAt: string;
 }
 
-export interface Trend {
-  tag: string;
-  category: string;
-  postsCount: number;
+export interface FilterState {
+  search: string;
+  status: TaskStatus[];
+  priority: TaskPriority[];
+  assigneeId: string; // 'all' or specific user ID
+  label: string; // 'all' or specific tag
+  dueDateRange: 'all' | 'today' | 'this_week' | 'overdue';
+  sortBy: 'order' | 'dueDate' | 'priority' | 'createdAt';
 }
 
+export type ViewMode = 'kanban' | 'list' | 'timeline' | 'analytics';
+
 export type PageType =
-  | 'feed'
-  | 'explore'
-  | 'messages'
-  | 'analytics'
-  | 'notifications'
-  | 'bookmarks'
+  | 'dashboard'
+  | 'projects'
+  | 'board'
+  | 'task-details'
   | 'profile'
-  | 'post-details'
-  | 'settings'
+  | 'notifications'
   | 'login'
   | 'register'
   | 'thank-you';
@@ -159,14 +159,24 @@ export interface AuthState {
   isAuthenticated: boolean;
 }
 
-export interface CreatorStats {
-  impressions7d: number;
-  impressionsGrowth: number;
-  profileVisits: number;
-  engagementRate: number;
-  totalLikesReceived: number;
-  totalCommentsReceived: number;
-  topPerformingPostId?: string;
-  dailyViews: { day: string; views: number; likes: number }[];
+export interface DashboardStats {
+  totalProjects: number;
+  totalTasks: number;
+  completedTasks: number;
+  inProgressTasks: number;
+  reviewTasks: number;
+  todoTasks: number;
+  overdueTasks: number;
+  assignedToMeCount: number;
+  completionRate: number;
+  priorityDistribution: {
+    low: number;
+    medium: number;
+    high: number;
+    urgent: number;
+  };
+  weeklyCompleted: { day: string; completed: number; created: number }[];
+  recentActivity: ActivityLog[];
 }
+
 
